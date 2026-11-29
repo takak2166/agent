@@ -1,5 +1,7 @@
 # Devin review on ubuntu24
 
+**Default Devin CLI model:** `swe-2-flash-medium` (Free plan). Use a different `--model` only when the user explicitly requests a paid tier.
+
 Non-interactive on **ubuntu24** only (`machineDisplayName`). **Never** embed user-provided requirements or ADR text inside a double-quoted shell string (injection risk). Write the full prompt to a private temp file, then pass it to Devin **in the same shell session** without interpolating file contents into the shell.
 
 ```bash
@@ -8,7 +10,7 @@ chmod 600 "$PROMPT_FILE"
 trap 'rm -f "$PROMPT_FILE"' EXIT
 # Write PROMPT body with the agent/editor (not: echo "$VAR" or devin -p "$VAR").
 # Run devin in THIS shell so PROMPT_FILE and trap stay valid:
-devin -p --prompt-file "$PROMPT_FILE" --model swe-2-max
+devin -p --prompt-file "$PROMPT_FILE" --model swe-2-flash-medium
 ```
 
 Follow-up in the **same shell** (rewrite the file, then):
