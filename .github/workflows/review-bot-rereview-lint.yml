@@ -1,0 +1,44 @@
+name: review-bot-rereview-lint
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/review-bot-rereview.yml'
+      - '.github/workflows/review-bot-rereview-lint.yml'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/review-bot-rereview.yml'
+      - '.github/workflows/review-bot-rereview-lint.yml'
+
+permissions: {}
+
+jobs:
+  actionlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install actionlint
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash
+      - name: actionlint
+        run: ./actionlint -color .github/workflows/review-bot-rereview.yml .github/workflows/review-bot-rereview-lint.yml
+      - name: Verify HMAC test vector
+        run: |
+          set -euo pipefail
+          BODY='{"repo":"takak2166/agent","pr":1,"label":"devin:re-review","delivery_id":"123-1"}'
+          printf '%s' "${BODY}" > /tmp/payload-test.json
+          OPENSSL="$(printf '%s' "${BODY}" | openssl dgst -sha256 -hmac dummy | awk '{print $NF}')"
+          PYTHON="$(
+            WEBHOOK_SECRET=dummy python3 - /tmp/payload-test.json <<'PY'
+          import hashlib
+          import hmac
+          import os
+          import sys
+
+          with open(sys.argv[1], 'rb') as fh:
+              body = fh.read()
+          print(hmac.new(os.environ['WEBHOOK_SECRET'].encode(), body, hashlib.sha256).hexdigest())
+          PY
+          )"
+          test "${OPENSSL}" = "${PYTHON}"

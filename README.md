@@ -13,7 +13,7 @@ apm.yml
 .apm/instructions/*.instructions.md
 skills/<skill-name>/SKILL.md
 packages/cursor-always-on-rules/   # Cursor-only sessionStart hook package
-.github/workflows/                 # reusable GitHub Actions workflows
+.github/workflows/                 # CI and reusable workflow_call helpers
 ```
 
 ### Reusable workflows

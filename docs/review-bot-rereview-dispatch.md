@@ -14,8 +14,23 @@ Pin `uses` to a **full commit SHA** on `main` after this workflow is merged (rep
 Dispatch runs only when:
 
 - The event is `pull_request_target` with `action == labeled`
-- The label matches the `bot` input
-- `github.event.sender.login` is `takak2166`
+- The label name equals `format('{0}:re-review', inputs.bot)` (see table above)
+- `github.event.sender.login` is exactly `takak2166` (not configurable via `workflow_call` input by design)
+
+## Reliability and observability
+
+- **Retries:** outbound `curl` uses `--retry 2 --retry-delay 5 --retry-all-errors` for transient network errors.
+- **`delivery_id`:** `<run_id>-<run_attempt>` is unique per workflow run. Receivers should treat unknown `delivery_id` as a new delivery; duplicate `delivery_id` may be ignored for idempotency.
+- **Failures:** the job fails on non-2xx HTTP or exhausted retries. The re-review label is **not** removed automatically — apply the label again after fixing configuration or receiver issues.
+- **Logs:** successful dispatches emit a `::notice::` with `delivery_id`, `repo`, `pr`, `label`, and HTTP status only (no URL, no response body).
+
+## Verification (this repository)
+
+On pull requests that touch the workflow files, CI runs `actionlint` and a fixed HMAC test vector (`openssl dgst` vs `python3 hmac` on the same JSON bytes). Locally:
+
+```bash
+actionlint .github/workflows/review-bot-rereview.yml
+```
 
 ## Devin (caller workflow)
 
