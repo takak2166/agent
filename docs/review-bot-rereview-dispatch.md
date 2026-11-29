@@ -26,7 +26,7 @@ Dispatch runs only when:
 
 ## Verification (this repository)
 
-On pull requests that touch the workflow files, CI runs `actionlint` and a fixed HMAC test vector (`openssl dgst` vs `python3 hmac` on the same JSON bytes). Locally:
+On pull requests that touch the workflow files, CI runs `actionlint` and extracts the inline HMAC heredoc from `review-bot-rereview.yml`, then checks it against a fixed test vector (`openssl dgst` vs the extracted snippet on the same JSON bytes). Locally:
 
 ```bash
 actionlint .github/workflows/review-bot-rereview.yml
@@ -101,6 +101,8 @@ POST body (JSON):
 }
 ```
 
-`X-Hub-Signature-256` is `sha256=<hex>` where `<hex>` is HMAC-SHA256 of the raw POST body bytes using the webhook secret (GitHub webhook style). The reusable workflow calls the local composite action `.github/actions/compute-webhook-hmac` (no checkout; secret stays in env).
+`X-Hub-Signature-256` is `sha256=<hex>` where `<hex>` is HMAC-SHA256 of the raw POST body bytes using the webhook secret (GitHub webhook style). The reusable workflow runs an **inline** `python3` heredoc in a `run:` step (no checkout, no `uses: ./.github/actions/...`, so caller workspaces never resolve a missing local action path).
 
-On webhook `curl` failure, the job emits `::error::` with `curl_exit`, HTTP status when available, and a short printable prefix of the response body (no URL, no secrets).
+On webhook `curl` failure, the job emits `::error::` with **only** numeric `curl_exit` and a sanitized HTTP code (`none` when curl did not return a digit code). A short response prefix is written to **stderr** only (not inside workflow commands), with `%`, CR, LF, and `:` replaced so logs cannot inject `::` commands. URLs and secrets are never logged.
+
+`curl -w '%{http_code}'` may yield `000` when no HTTP response was received; the job treats non-digit codes as `none` / `unknown` in workflow annotations.

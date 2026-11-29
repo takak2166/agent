@@ -73,11 +73,24 @@ jobs:
 
       - name: Compute HMAC signature
         id: hmac
-        uses: ./.github/actions/compute-webhook-hmac
-        env:
-          WEBHOOK_SECRET: ${{ secrets.webhook_secret }}
-        with:
-          payload-file: ${{ steps.payload.outputs.path }}
+        run: |
+          set -euo pipefail
+          PAYLOAD="${{ steps.payload.outputs.path }}"
+          DIGEST="$(
+            WEBHOOK_SECRET="${WEBHOOK_SECRET}" python3 - "${PAYLOAD}" <<'PY'
+          import hashlib
+          import hmac
+          import os
+          import sys
+
+          path = sys.argv[1]
+          secret = os.environ["WEBHOOK_SECRET"].encode()
+          with open(path, "rb") as fh:
+              body = fh.read()
+          print(hmac.new(secret, body, hashlib.sha256).hexdigest())
+          PY
+          )"
+          echo "digest=${DIGEST}" >> "${GITHUB_OUTPUT}"
 
       - name: Dispatch webhook
         run: |
@@ -101,18 +114,26 @@ jobs:
           set -e
 
           if [ "${CURL_EXIT}" -ne 0 ]; then
-            BODY_PREFIX=""
             if [ -f "${RESPONSE}" ] && [ -s "${RESPONSE}" ]; then
-              BODY_PREFIX="$(
-                head -c 120 "${RESPONSE}" \
-                  | LC_ALL=C tr -cd '[:print:]' \
-                  | tr '\n' ' ' \
-                  | sed 's/%/%25/g' \
-                  || true
-              )"
+              printf 'review-bot-rereview response prefix (stderr only): ' >&2
+              head -c 120 "${RESPONSE}" \
+                | LC_ALL=C tr -cd '[:print:]' \
+                | tr '%\r\n:' '____' \
+                >&2 || true
+              printf '\n' >&2
             fi
-            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_CODE:-none} body_prefix=${BODY_PREFIX}"
+            case "${HTTP_CODE}" in
+              ''|*[!0-9]*) HTTP_SAFE=none ;;
+              *) HTTP_SAFE="${HTTP_CODE}" ;;
+            esac
+            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE}"
             exit "${CURL_EXIT}"
           fi
 
-          echo "::notice title=review-bot-rereview dispatch::delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPOSITORY} pr=${EVENT_PULL_REQUEST_NUMBER} label=${EVENT_LABEL_NAME} http=${HTTP_CODE}"
+          case "${HTTP_CODE}" in
+            ''|*[!0-9]*) HTTP_SAFE=unknown ;;
+            *) HTTP_SAFE="${HTTP_CODE}" ;;
+          esac
+          LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
+          REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
+          echo "::notice title=review-bot-rereview dispatch::delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE} http=${HTTP_SAFE}"
