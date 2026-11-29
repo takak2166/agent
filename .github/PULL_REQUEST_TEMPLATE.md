@@ -20,5 +20,5 @@ N/A
 
 ## Reference
 
-- Ticket: <!-- link when tracked; use N/A for public-facing text when no ticket -->
+- Ticket: N/A
 - ADR: None
