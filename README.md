@@ -13,7 +13,12 @@ apm.yml
 .apm/instructions/*.instructions.md
 skills/<skill-name>/SKILL.md
 packages/cursor-always-on-rules/   # Cursor-only sessionStart hook package
+.github/workflows/                 # CI and reusable workflow_call helpers
 ```
+
+### Reusable workflows
+
+- [Review bot re-review dispatch](docs/review-bot-rereview-dispatch.md) — `workflow_call` helper for `pull_request_target` + re-review labels (Devin / OpenCode).
 
 ## Install skills (APM)
 
