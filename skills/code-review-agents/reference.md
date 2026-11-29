@@ -67,7 +67,15 @@ Paths from diff metadata may contain spaces or shell metacharacters. Copy each p
 - **No-argument flow, staged diff:** for each **tracked** path in the staged diff, `git show ":$path"` (index). Paths that are **untracked** only (`??` in porcelain) are not in the index — load them with worktree `Read` per **Untracked files** and include in **File Contents** (staged + untracked can coexist).
 - **No-argument flow, unstaged `git diff HEAD`:** `Read` the worktree for tracked changes; untracked paths still use **Untracked files** (`Read` / `Glob`).
 - **Base-branch `git diff <branch>...HEAD`:** `git show "HEAD:$path"` per path (committed tip, not the worktree).
-- **PR number:** `headRefOid="$(gh pr view "$N" --json headRefOid -q .headRefOid)"` using the same `gh pr view` invocation as **Stated intent** (one JSON fetch; use variable name `headRefOid`), then `git show "$headRefOid:$path"` per path.
+- **PR number:** parse `headRefOid` from the same `gh pr view <N> --json title,body,closingIssuesReferences,headRefName,headRefOid` call as **PR number target** in **Stated intent** (one fetch for PR metadata and tip OID). When `headRefOid` is valid, `git show "$headRefOid:$path"` per path.
+
+### PR `headRefOid` validation
+
+Before loading File Contents for a PR:
+
+- When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths` (union across rounds).
+- When `headRefOid` looks valid but `git cat-file -e "$headRefOid^{commit}"` fails, run **Fetch, retry** once; if the commit is still missing, **Revision coverage** for those paths: `headRefOid object missing after fetch — Diff-only`.
+- When `git show "$headRefOid:$path"` fails for a path that is not a deletion (after fetch/retry), add a per-path **Revision coverage** line with a brief reason; never substitute worktree `Read`.
 
 ### Fetch, retry, and Revision coverage
 

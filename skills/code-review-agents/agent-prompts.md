@@ -130,7 +130,7 @@ Example shape:
 2. **Shared: Final Report Format** (copy from `The integration agent (9) must produce the report in this structure:` through the closing prohibition paragraph after the template fence — include the intro, the template fence contents, and the "report ends" / no-Verdict paragraph; exclude the doc heading `## Shared: Final Report Format`)
 3. The **## Agent 9: Integration Agent** section below (include the `## Agent 9: Integration Agent` heading and the Tasks/Guidelines under it; exclude earlier doc-only headings)
 4. A `---` separator, then `## Stated Intent`, then the same **Stated Intent** text assembled for Step 4 (identical across rounds; must match every analysis agent's Code Context **Stated Intent** block for this review)
-5. A `---` separator, then `## Change Scope`, then the review-wide **Changed Files** list (every file in scope) and the **full unified diff** for all those files (concatenate diffs from every round; omit file contents)
+5. A `---` separator, then `## Change Scope`, then the review-wide **Changed Files** list (every file in scope), optional **## Revision coverage** (union of every round's Diff-only paths — omit when every scoped file had File Contents), and the **full unified diff** for all those files (concatenate diffs from every round; omit file contents)
 6. A `---` separator, then `## Specialist Findings`, then the concatenated outputs from all 8 analysis agents (or available outputs, with a note if any specialist failed)
 
 Example shape:
@@ -153,7 +153,7 @@ Example shape:
 ---
 
 ## Change Scope
-<review-wide Changed Files list + full unified diff for all files in scope>
+<review-wide Changed Files list; optional Revision coverage; full unified diff for all files in scope>
 
 ---
 
