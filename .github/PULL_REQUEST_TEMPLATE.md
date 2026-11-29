@@ -8,7 +8,7 @@
 
 ## Test plan
 
-- [ ] <!-- How this was verified -->
+- [ ] N/A (to be filled in)
 
 ## Debug List
 
