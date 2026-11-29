@@ -5,11 +5,15 @@ on:
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/workflows/devin-rereview-dispatch.yml'
+      - '.github/workflows/opencode-rereview-dispatch.yml'
   push:
     branches: [main]
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/workflows/devin-rereview-dispatch.yml'
+      - '.github/workflows/opencode-rereview-dispatch.yml'
 
 permissions: {}
 
@@ -22,7 +26,12 @@ jobs:
         run: |
           curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash
       - name: actionlint
-        run: ./actionlint -color .github/workflows/review-bot-rereview.yml .github/workflows/review-bot-rereview-lint.yml
+        run: |
+          ./actionlint -color \
+            .github/workflows/review-bot-rereview.yml \
+            .github/workflows/review-bot-rereview-lint.yml \
+            .github/workflows/devin-rereview-dispatch.yml \
+            .github/workflows/opencode-rereview-dispatch.yml
       - name: Verify HMAC test vector
         run: |
           set -euo pipefail

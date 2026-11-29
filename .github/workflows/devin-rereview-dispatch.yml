@@ -6,13 +6,10 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.repository }}-${{ github.event.pull_request.number }}
-  cancel-in-progress: false
-
 jobs:
   dispatch:
     # Skipped without failing the workflow when label or sender does not match (callee enforces the same gates).
+    # Re-review dispatch serialization is handled by the reusable workflow concurrency (repo×PR×bot), not here.
     if: >-
       github.event.label.name == 'devin:re-review' &&
       github.event.sender.login == 'takak2166'

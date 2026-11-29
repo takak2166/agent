@@ -26,11 +26,19 @@ Dispatch runs only when:
 
 ## Verification (this repository)
 
-On pull requests that touch the workflow files, CI runs `actionlint` and a fixed HMAC test vector (`openssl dgst` vs `python3 hmac` on the same JSON bytes). Locally:
+On pull requests that touch the workflow files, CI runs `actionlint` (reusable workflow, lint workflow, and both caller dispatch workflows) and a fixed HMAC test vector (`openssl dgst` vs `python3 hmac` on the same JSON bytes). Locally:
 
 ```bash
-actionlint .github/workflows/review-bot-rereview.yml
+actionlint \
+  .github/workflows/review-bot-rereview.yml \
+  .github/workflows/review-bot-rereview-lint.yml \
+  .github/workflows/devin-rereview-dispatch.yml \
+  .github/workflows/opencode-rereview-dispatch.yml
 ```
+
+## Caller concurrency
+
+Do **not** set workflow-level `concurrency` on caller dispatch workflows keyed only by PR: unrelated `labeled` events would queue behind each other and can delay a pending re-review. Serialize dispatch on the **reusable workflow** instead (it already uses `repo×PR×bot` with `cancel-in-progress: false`).
 
 ## Devin (caller workflow)
 
@@ -47,6 +55,10 @@ permissions: {}
 
 jobs:
   dispatch:
+    if: >-
+      github.event.label.name == 'devin:re-review' &&
+      github.event.sender.login == 'takak2166'
+    permissions: {}
     uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@WORKFLOW_REF_SHA
     with:
       bot: devin
@@ -75,6 +87,10 @@ permissions: {}
 
 jobs:
   dispatch:
+    if: >-
+      github.event.label.name == 'opencode:re-review' &&
+      github.event.sender.login == 'takak2166'
+    permissions: {}
     uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@WORKFLOW_REF_SHA
     with:
       bot: opencode
