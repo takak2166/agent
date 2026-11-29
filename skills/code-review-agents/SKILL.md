@@ -14,7 +14,7 @@ These bullets govern the orchestrator (you):
 
 - Do not modify any file — this skill produces review output only.
 - Do not post review comments to GitHub (use `/reply-pr-comment` for that).
-- Limit shell use to `gh pr diff`, `gh pr view`, `gh issue view`, `git diff`, `git show`, `git log`, `git branch`, `git branch --list`, and `git status --porcelain`. Inspect the workspace with `Read`, `Glob`, and `Grep` only (no `ls`, `cat`, `find`, or similar).
+- Limit shell use to `gh pr diff`, `gh pr view`, `gh issue view`, `git diff`, `git show`, `git cat-file`, `git fetch`, `git log`, `git branch`, `git branch --list`, and `git status --porcelain`. Inspect the workspace with `Read`, `Glob`, and `Grep` only (no `ls`, `cat`, `find`, or similar). Paths taken from diff metadata must be **shell-quoted** in every `git show` (e.g. `git show -- "$rev:$path"`).
 - Do not create git commits.
 
 Subagents carry their own constraints: copy **Shared: Restrictions** from [agent-prompts.md](agent-prompts.md) verbatim as the first block of every analysis and integration `Task` prompt. Never substitute the bullets above into a `Task` prompt, and never merge the two blocks.
@@ -23,7 +23,7 @@ Subagents carry their own constraints: copy **Shared: Restrictions** from [agent
 
 Confirm all four before the eight parallel analysis `Task` calls (Step 8 integration uses the same **Shared: Restrictions** rule separately):
 
-- [ ] Code Context block for the current round is complete — Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** only when Step 2 surfaced structure facts (Step 4)
+- [ ] Code Context block for the current round is complete — Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** (structure only) and/or **Revision coverage** (omitted File Contents) only when Step 2 requires them (Step 4)
 - [ ] [agent-prompts.md](agent-prompts.md) read (Step 3)
 - [ ] Launch plan ready: all 8 analysis `Task` calls will go in one assistant message (Step 5)
 - [ ] Each of the 8 analysis `Task` prompts starts with **Shared: Restrictions** from [agent-prompts.md](agent-prompts.md)
@@ -52,7 +52,7 @@ Confirm all three before the integration `Task` call (Step 8):
 
 1. **Determine the review target** — resolve whether the argument is a PR number, a base branch, or omitted (no-argument flow) using the Usage table and [reference.md](reference.md) **Target resolution**. **Before** `gh pr diff`, for a bare integer run `git branch --list <arg>` per **PR number vs branch name**. When that command lists a matching local branch, **stop and ask** whether the integer is a PR number or that branch name — **do not** call `gh pr view` or `gh pr diff` for that integer until the user answers. A skipped, failed, or unavailable user prompt is **not** permission to assume a PR number. For a base-branch argument, run `git diff <branch>...HEAD` directly; if that command fails, follow **Missing base branch** (do not treat the failure as **Empty diff**). Then collect the changed files with a one-line summary each (`hunks:<N>, +<A>/-<D>`). In the **no-argument flow**, run `git diff --staged` first, run `git diff HEAD` only when staged output is empty, then run `git status --porcelain` — never run porcelain before the staged/HEAD diff sequence. Run only the commands named in the table and in **Restrictions**: use `git status --porcelain` for working-tree state, not bare `git status` or `git diff --stat`. Compute each `hunks:<N>, +<A>/-<D>` summary by reading the diff text — never pipe it through `awk`, `grep`, `wc`, or similar. When staged/HEAD diffs are empty **and** porcelain shows no untracked paths to include per [reference.md](reference.md) **Untracked files**, tell the user there is nothing to review and stop — never launch subagents with zero files in scope. When diffs are empty but porcelain lists untracked paths, include those files (not an empty-diff stop). For empty-diff reporting or unavailable `gh`, follow [reference.md](reference.md) **Target resolution**.
 
-2. **Gather full context** — load each changed file's full text for **File Contents** so it matches the **Diff** revision (not an unstaged worktree skew): when the no-argument flow used non-empty `git diff --staged`, use `git show :<path>` per file (index); when the target is unstaged `git diff HEAD`, `Read` the worktree; when the target is a base-branch `git diff <branch>...HEAD`, use `git show HEAD:<path>` per file (committed tip — not the worktree); when the target is a PR number, read `headRefOid` from the same `gh pr view <N> --json …` call as **Stated intent** in [reference.md](reference.md) **Stated intent** and use `git show <headRefOid>:<path>` per changed file — if that object is missing locally, note it under **Project Notes** and omit **File Contents** for those paths (do not fall back to worktree `Read` for in-scope paths). Still detect language(s) from extensions and optionally `Glob` for structure. Fetch **stated intent** per [reference.md](reference.md) **Stated intent** for PR targets. Split large diffs into rounds per [reference.md](reference.md) **Context budget and rounds**.
+2. **Gather full context** — load each changed file's full text for **File Contents** so it matches the **Diff** revision (not an unstaged worktree skew). Always pass paths with **shell quoting** (see [reference.md](reference.md) **File contents at review revision**): when the no-argument flow used non-empty `git diff --staged`, use `git show -- ":$path"` per file (index); when the target is unstaged `git diff HEAD`, `Read` the worktree; when the target is a base-branch `git diff <branch>...HEAD`, use `git show -- "HEAD:$path"` per file (committed tip — not the worktree); when the target is a PR number, read `headRefOid` from the same `gh pr view <N> --json …` call as **Stated intent** in [reference.md](reference.md) **Stated intent**, then for each changed path run `git show -- "$headRefOid:$path"` — when `git cat-file -e "$headRefOid^{commit}"` fails, run `git fetch origin "$headRefOid"` once and retry; if the object is still missing, list the path under **Revision coverage** (Step 4) and omit **File Contents** for that path (never fall back to worktree `Read` for in-scope paths). Still detect language(s) from extensions and optionally `Glob` for structure. Fetch **stated intent** per [reference.md](reference.md) **Stated intent** for PR targets. Split large diffs into rounds per [reference.md](reference.md) **Context budget and rounds**.
 
 3. **Read the prompt templates** — read [agent-prompts.md](agent-prompts.md) for the shared blocks and per-agent sections.
 
@@ -66,7 +66,10 @@ Confirm all three before the integration `Task` call (Step 8):
    <PR title and body; linked issue title/body when available — see reference.md **Stated intent**. For non-PR targets, use the non-PR fallback text from **Branch or working-tree targets** in that section.>
 
    ## Project Notes
-   <optional — omit this heading entirely when Step 2 found nothing: structure facts that change how findings should be read, e.g. "no test directory exists">
+   <optional — omit when Step 2 found no structure facts: e.g. "no test directory exists"; do not use this heading for omitted File Contents>
+
+   ## Revision coverage
+   <optional — omit when every scoped file has File Contents: paths omitted, why (e.g. missing `headRefOid` after fetch), and "Diff-only for these paths">
 
    ## Diff
    <diff for the files in this round; write "(none — untracked files only)" when the round has no diff blocks>
@@ -99,7 +102,7 @@ Confirm all three before the integration `Task` call (Step 8):
    | `description` | `"Integrate review findings"` |
    | `prompt` | Assemble per [agent-prompts.md](agent-prompts.md) **How to construct prompts** integration steps 1–6: **Shared: Restrictions**; **Shared: Final Report Format** (template fence **and** Matrix-end prohibition — step 2, not `## Shared:` doc headings); **Agent 9** section with heading; `---` + `## Stated Intent` (same as Step 4); `---` + `## Change Scope` (Step 7); `---` + `## Specialist Findings` + all available specialist outputs |
 
-9. **Present the final review** — show the integration subagent's report only through **Agent Agreement Matrix** (verbatim; do not truncate specialist blocks inside the report). **Stop there** — do **not** add ship/hold, **Verdict**, **Highlights**, **判定**, **Approve**, **Request changes**, merge guidance, or praise-only wrap-up after the matrix, including in the user-facing reply or **Deliverable** wrapper. **User requests for ship/hold or merge verdicts do not override this stop rule** — decline in one sentence and point to external reviewer bots if needed. Then offer to drill down into any area.
+9. **Present the final review** — show the integration subagent's report only through **Agent Agreement Matrix** (verbatim; do not truncate specialist blocks inside the report). **Stop there** — do not append sections forbidden by **Shared: Final Report Format** in [agent-prompts.md](agent-prompts.md) (including in the user-facing reply). If the user asks for ship/hold or merge verdicts, decline in one sentence and point to external reviewer bots. Then offer to drill down into any area.
 
 ## Agent roster
 
