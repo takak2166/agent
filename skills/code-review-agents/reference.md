@@ -60,22 +60,22 @@ Single source for Step 2 **File Contents** loading ([SKILL.md](SKILL.md) Step 2 
 
 ### Path safety (orchestrator)
 
-Paths from diff metadata may contain spaces or shell metacharacters. Copy each path into a shell variable (for example `path='…'`) and run only `git show -- "$rev:$path"` — never splice a raw path literal into the command string (malicious path names must not reach the shell as syntax).
+Paths from diff metadata may contain spaces or shell metacharacters. Copy each path into a shell variable (for example `path='…'`) and run `git show "$rev:$path"` (or `git show ":$path"` for the index) with the whole `rev:path` or `:$path` token **inside double quotes** — do **not** insert `--` before it (GNU git treats post-`--` tokens as pathspecs, so `git show -- "HEAD:file"` exits 0 with **empty** output). Never splice a raw path literal into the command string.
 
 ### By review target
 
-- **No-argument flow, staged diff:** `rev` is the index — `git show -- ":$path"` per path.
-- **No-argument flow, unstaged `git diff HEAD`:** `Read` the worktree (diff revision is the working tree).
-- **Base-branch `git diff <branch>...HEAD`:** `rev=HEAD` — `git show -- "HEAD:$path"` (committed tip, not the worktree).
-- **PR number:** `headRefOid="$(gh pr view "$N" --json headRefOid -q .headRefOid)"` using the same `gh pr view` invocation as **Stated intent** (one JSON fetch; use variable name `headRefOid`), then `git show -- "$headRefOid:$path"` per path.
+- **No-argument flow, staged diff:** for each **tracked** path in the staged diff, `git show ":$path"` (index). Paths that are **untracked** only (`??` in porcelain) are not in the index — load them with worktree `Read` per **Untracked files** and include in **File Contents** (staged + untracked can coexist).
+- **No-argument flow, unstaged `git diff HEAD`:** `Read` the worktree for tracked changes; untracked paths still use **Untracked files** (`Read` / `Glob`).
+- **Base-branch `git diff <branch>...HEAD`:** `git show "HEAD:$path"` per path (committed tip, not the worktree).
+- **PR number:** `headRefOid="$(gh pr view "$N" --json headRefOid -q .headRefOid)"` using the same `gh pr view` invocation as **Stated intent** (one JSON fetch; use variable name `headRefOid`), then `git show "$headRefOid:$path"` per path.
 
 ### Fetch, retry, and Revision coverage
 
-When `git cat-file -e "$headRefOid^{commit}"` (or other `rev`) fails once, run `git fetch origin "$rev"` and retry `git show` per path. If the object is still missing, omit **File Contents** for those paths and list them under **Revision coverage** in the Code Context block (not under **Project Notes**).
+Apply fetch/retry only when `rev` is a **commit object** (`headRefOid`, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"` and retry `git show "$headRefOid:$path"` per path. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** for those paths and list them under **Revision coverage** in the Code Context block (not under **Project Notes**).
 
 ### Deleted or absent paths at the review revision
 
-When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show -- "$rev:$path"` fails because the blob is absent at that commit. Do **not** `Read` the worktree for in-scope paths. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
+When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show "$rev:$path"` fails because the blob is absent at that commit. Do **not** `Read` the worktree for in-scope paths. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
 
 When `git show` fails for other reasons after fetch/retry, use the same **Revision coverage** pattern with a brief reason (`Diff-only for these paths`).
 

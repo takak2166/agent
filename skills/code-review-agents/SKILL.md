@@ -14,7 +14,7 @@ These bullets govern the orchestrator (you):
 
 - Do not modify any file — this skill produces review output only.
 - Do not post review comments to GitHub (use `/reply-pr-comment` for that).
-- Limit shell use to `gh pr diff`, `gh pr view`, `gh issue view`, `git diff`, `git show`, `git cat-file`, `git fetch`, `git log`, `git branch`, `git branch --list`, and `git status --porcelain`. Inspect the workspace with `Read`, `Glob`, and `Grep` only (no `ls`, `cat`, `find`, or similar). Paths taken from diff metadata must be **shell-quoted** in every `git show` (e.g. `git show -- "$rev:$path"`).
+- Limit shell use to `gh pr diff`, `gh pr view`, `gh issue view`, `git diff`, `git show`, `git cat-file`, `git fetch`, `git log`, `git branch`, `git branch --list`, and `git status --porcelain`. Inspect the workspace with `Read`, `Glob`, and `Grep` only (no `ls`, `cat`, `find`, or similar). Paths taken from diff metadata must be stored in shell variables and passed as `git show "$rev:$path"` (no `--` before `rev:path` — see [reference.md](reference.md) **File contents at review revision**).
 - Do not create git commits.
 
 Subagents carry their own constraints: copy **Shared: Restrictions** from [agent-prompts.md](agent-prompts.md) verbatim as the first block of every analysis and integration `Task` prompt. Never substitute the bullets above into a `Task` prompt, and never merge the two blocks.
