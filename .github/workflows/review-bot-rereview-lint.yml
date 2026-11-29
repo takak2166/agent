@@ -5,11 +5,15 @@ on:
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/scripts/review-bot-rereview-hmac.py'
+      - '.github/scripts/test-review-bot-rereview-sanitize.sh'
   push:
     branches: [main]
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/scripts/review-bot-rereview-hmac.py'
+      - '.github/scripts/test-review-bot-rereview-sanitize.sh'
 
 permissions: {}
 
@@ -35,16 +39,35 @@ jobs:
           ./actionlint -version
       - name: actionlint
         run: ./actionlint -color .github/workflows/review-bot-rereview.yml .github/workflows/review-bot-rereview-lint.yml
-      - name: Verify inline HMAC snippet (extracted from reusable workflow)
+      - name: Verify HMAC heredoc matches canonical script (no extracted-code execution)
         run: |
           set -euo pipefail
-          WORKFLOW=.github/workflows/review-bot-rereview.yml
-          sed -n "/<<'PY'/,/^          PY\$/p" "${WORKFLOW}" | sed '1d;$d' | sed 's/^          //' > /tmp/hmac_snippet.py
-          test -s /tmp/hmac_snippet.py
+          CANON=.github/scripts/review-bot-rereview-hmac.py
+          python3 <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          workflow = pathlib.Path(".github/workflows/review-bot-rereview.yml").read_text()
+          m = re.search(r"<<'PY'\n(.*?\n)          PY", workflow, re.S)
+          if not m:
+              print("HMAC heredoc not found", file=sys.stderr)
+              raise SystemExit(1)
+          extracted = m.group(1).rstrip("\n") + "\n"
+          canon = pathlib.Path(".github/scripts/review-bot-rereview-hmac.py").read_text()
+          body_start = canon.find("import hashlib")
+          if body_start < 0:
+              raise SystemExit("canonical script missing import hashlib")
+          canon_body = canon[body_start:]
+          if extracted != canon_body:
+              print("workflow heredoc must match canonical script body", file=sys.stderr)
+              raise SystemExit(1)
+          compile(extracted, "<hmac-heredoc>", "exec")
+          PY
           BODY='{"repo":"takak2166/agent","pr":1,"label":"devin:re-review","delivery_id":"123-1"}'
           printf '%s' "${BODY}" > /tmp/payload-test.json
           OPENSSL="$(printf '%s' "${BODY}" | openssl dgst -sha256 -hmac dummy | awk '{print $NF}')"
-          PYTHON="$(
-            WEBHOOK_SECRET=dummy python3 /tmp/hmac_snippet.py /tmp/payload-test.json
-          )"
+          PYTHON="$(WEBHOOK_SECRET=dummy python3 -I "${CANON}" /tmp/payload-test.json)"
           test "${OPENSSL}" = "${PYTHON}"
+      - name: Verify dispatch log sanitization helpers
+        run: bash .github/scripts/test-review-bot-rereview-sanitize.sh
