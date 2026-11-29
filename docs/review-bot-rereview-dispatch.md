@@ -101,4 +101,6 @@ POST body (JSON):
 }
 ```
 
-`X-Hub-Signature-256` is `sha256=<hex>` where `<hex>` is HMAC-SHA256 of the raw POST body bytes using the webhook secret (GitHub webhook style). The reusable workflow computes the MAC with `python3` `hmac` so the secret is not passed on the command line.
+`X-Hub-Signature-256` is `sha256=<hex>` where `<hex>` is HMAC-SHA256 of the raw POST body bytes using the webhook secret (GitHub webhook style). The reusable workflow calls the local composite action `.github/actions/compute-webhook-hmac` (no checkout; secret stays in env).
+
+On webhook `curl` failure, the job emits `::error::` with `curl_exit`, HTTP status when available, and a short printable prefix of the response body (no URL, no secrets).

@@ -5,40 +5,45 @@ on:
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/actions/compute-webhook-hmac/**'
   push:
     branches: [main]
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
+      - '.github/actions/compute-webhook-hmac/**'
 
 permissions: {}
+
+env:
+  ACTIONLINT_VERSION: 1.7.12
 
 jobs:
   actionlint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install actionlint
+      - name: Install actionlint (pinned release)
         run: |
-          curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash
+          set -euo pipefail
+          VERSION="${ACTIONLINT_VERSION}"
+          ARCH=linux_amd64
+          BASE="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
+          curl -fsSL -o checksums.txt "${BASE}/actionlint_${VERSION}_checksums.txt"
+          curl -fsSL -o actionlint.tar.gz "${BASE}/actionlint_${VERSION}_${ARCH}.tar.gz"
+          EXPECTED="$(grep "actionlint_${VERSION}_${ARCH}.tar.gz" checksums.txt | awk '{print $1}')"
+          echo "${EXPECTED}  actionlint.tar.gz" | sha256sum -c -
+          tar xzf actionlint.tar.gz
+          ./actionlint -version
       - name: actionlint
         run: ./actionlint -color .github/workflows/review-bot-rereview.yml .github/workflows/review-bot-rereview-lint.yml
-      - name: Verify HMAC test vector
+      - name: Verify HMAC test vector (shared script)
         run: |
           set -euo pipefail
           BODY='{"repo":"takak2166/agent","pr":1,"label":"devin:re-review","delivery_id":"123-1"}'
           printf '%s' "${BODY}" > /tmp/payload-test.json
           OPENSSL="$(printf '%s' "${BODY}" | openssl dgst -sha256 -hmac dummy | awk '{print $NF}')"
           PYTHON="$(
-            WEBHOOK_SECRET=dummy python3 - /tmp/payload-test.json <<'PY'
-          import hashlib
-          import hmac
-          import os
-          import sys
-
-          with open(sys.argv[1], 'rb') as fh:
-              body = fh.read()
-          print(hmac.new(os.environ['WEBHOOK_SECRET'].encode(), body, hashlib.sha256).hexdigest())
-          PY
+            WEBHOOK_SECRET=dummy python3 .github/actions/compute-webhook-hmac/compute_webhook_hmac.py /tmp/payload-test.json
           )"
           test "${OPENSSL}" = "${PYTHON}"
