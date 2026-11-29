@@ -53,7 +53,11 @@ jobs:
           if not m:
               print("HMAC heredoc not found", file=sys.stderr)
               raise SystemExit(1)
-          extracted = m.group(1).rstrip("\n") + "\n"
+          raw = m.group(1).rstrip("\n") + "\n"
+          extracted = "".join(
+              (line[10:] + "\n") if line.startswith("          ") else (line + "\n")
+              for line in raw.splitlines()
+          )
           canon = pathlib.Path(".github/scripts/review-bot-rereview-hmac.py").read_text()
           body_start = canon.find("import hashlib")
           if body_start < 0:
