@@ -39,7 +39,7 @@ jobs:
         run: |
           set -euo pipefail
           WORKFLOW=.github/workflows/review-bot-rereview.yml
-          sed -n "/<<'PY'/,/^          PY\$/p" "${WORKFLOW}" | sed '1d;$d' > /tmp/hmac_snippet.py
+          sed -n "/<<'PY'/,/^          PY\$/p" "${WORKFLOW}" | sed '1d;$d' | sed 's/^          //' > /tmp/hmac_snippet.py
           test -s /tmp/hmac_snippet.py
           BODY='{"repo":"takak2166/agent","pr":1,"label":"devin:re-review","delivery_id":"123-1"}'
           printf '%s' "${BODY}" > /tmp/payload-test.json
