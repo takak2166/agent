@@ -15,10 +15,9 @@ Read this file when Step 1 of [SKILL.md](SKILL.md) hits an edge case, or when St
 
 ### PR number vs branch name
 
-Treat a bare integer as a PR number by default; treat anything else as a base branch name for `git diff`. When the argument is a bare integer, run `git branch --list <arg>` first:
+Treat a bare integer as a **PR number** per the Usage table; treat anything else as a base branch name for `git diff`. **Do not** stop to ask whether a bare integer is a PR or a local branch name — proceed with the PR flow (`gh pr diff`, then `gh pr view` for metadata and `headRefOid`).
 
-- Matching branch exists → ask the user: 「`<arg>` は PR 番号ですか？それともブランチ名ですか？」
-- No match → proceed as a PR number
+When `git branch --list <arg>` lists a matching local branch, note that fact in one sentence when telling the user what you are doing (for example: local branch `<arg>` also exists; review scope is still PR #`<arg>`). To review committed diff against a base branch named like a small integer, pass an explicit non-integer base (for example `origin/main`) or use a branch name that is not a bare integer.
 
 ### Missing base branch (base-branch argument)
 
@@ -116,7 +115,7 @@ If that command fails (auth, network, or an older `gh` without `closingIssuesRef
 Assemble **Stated Intent** for the Code Context block (Step 4):
 
 1. **PR** — `title` on its own line, then the full `body` (or `(empty)`), applying the truncation rule above.
-2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` (not `title`/`body`). For each entry, run `gh issue view <number> -R <repository.owner.login>/<repository.name> --json title,body` (derive `-R` from `repository.nameWithOwner` when present). On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
+2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` with nested `owner.login` and `name` (not issue `title`/`body`; gh does not export `repository.nameWithOwner` on this field). Build `-R` as `owner.login` + `/` + `name` from that `repository` object, then run `gh issue view <number> -R <owner>/<repo> --json title,body`. On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
 
 Repeat the same **Stated Intent** text in every round of a multi-round review.
 
