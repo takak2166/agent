@@ -11,6 +11,8 @@ If step 3 does not match any listed tool, **skip** it and continue to step 4.
 
 Ask in the **conversation language**. Default to single-select. Use multi-select only when the decision is a set.
 
+**Contents:** [Terms](#terms) · [Free-text / Other](#free-text--other) · [Option descriptions](#option-descriptions-all-channels) · [Session end confirmation](#session-end-confirmation) · [Cursor `AskQuestion`](#cursor-askquestion) · [`AskUserQuestion`](#askuserquestion) · [Grok Bot question widget](#grok-bot-question-widget) · [Markdown fallback](#markdown-fallback)
+
 ## Terms
 
 - **Substantive structured option:** A listed choice that commits to a specific interview outcome if selected — **excluding** host Other / free-text fields and markdown **Other / free text** lines (parallel open-ended input only, not extra discrete forks).
@@ -37,7 +39,7 @@ If a decision is not naturally closed, still invent at least two honest structur
 
 Every substantive structured option needs a one-line description: what happens if the user chooses it, plus brief pros and cons.
 
-**Recommended answer:** put the first substantive option. Tag its display text `(推奨)` when the conversation is Japanese, `(Recommended)` when it is English; for any other language use `(Recommended)` unless the user already established a different tag locale in the thread. Session-end confirmation uses the same rule on the first substantive option. Use the same locale on the markdown **➡️** recommendation line.
+**Recommended answer:** put the first substantive option. Tag its display text `(推奨)` when the conversation is Japanese, `(Recommended)` when it is English; for any other language use `(Recommended)` unless the user already established a different tag locale in the thread. Use the same locale on the markdown **➡️** recommendation line (not on session-end options; see **Session end confirmation**).
 
 | Channel | Where the description goes |
 |---------|------------------------------|
@@ -50,13 +52,13 @@ Every substantive structured option needs a one-line description: what happens i
 
 When **Expected output** calls for the closing confirmation question:
 
-- Present **exactly two substantive** structured options: (1) shared design understanding reached, (2) holes remain. Do **not** offer implement as a structured option.
+- Present **exactly two substantive** structured options: (1) shared design understanding reached, (2) holes remain. Do **not** offer implement as a structured option. Do **not** tag either option `(推奨)` / `(Recommended)` — closing is neutral, not a preference pick.
 - Free-text is **always** required on the active channel (per **Free-text / Other**). Open-ended input is **not** a third substantive option.
-- On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options. Treat **A** / **B** (or matching label text) as structured picks in **Session-end response handling**.
+- On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options.
 
 ### Session-end free-text classifier (deterministic)
 
-When the frontier is empty and the user did **not** pick a substantive structured option, classify the open-ended reply **in order** (first match wins; case-insensitive on trimmed text):
+When the frontier is empty and the user did **not** pick a substantive structured option, classify the open-ended reply **in order** in the **conversation language** (first match wins; trim whitespace; case-insensitive for Latin). Never treat **AMBIGUOUS** as **AFFIRM** or **GAPS**. Bare **A**/**B** / **Ａ**/**Ｂ** mapping is only in **Session-end response handling** steps 1–2, not via this classifier.
 
 1. **EMPTY** — whitespace-only, no reply, or form dismissed with no text.
 2. **GAPS** — names remaining holes, disagreements, open questions, or lists items still to settle; **including** assent followed by blocking gaps (e.g. "yes, but …", "aligned except …").
@@ -72,17 +74,25 @@ When the frontier is empty and the user did **not** pick a substantive structure
 | "Hmm" / "not sure" | AMBIGUOUS |
 | *(empty)* | EMPTY |
 
+| Example (JA) | Class |
+|--------------|-------|
+| 「了解、認識が揃いました。」 | AFFIRM |
+| 「概ね合意ですが、認証フローが未決です。」 | GAPS |
+| 「うーん」「わからない」 | AMBIGUOUS |
+| *(empty)* | EMPTY |
+
 ### Session-end response handling (frontier empty)
 
 **confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty, or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
 
 For each response to session-end confirmation:
 
-1. **Shared understanding** — host structured “shared understanding reached”, markdown **A**, or open-ended class **AFFIRM** → session complete; **stop and wait** (do not implement until asked later).
-2. **Holes remain** — host structured “holes remain”, markdown **B**, or class **GAPS** → recompute frontier; **continue**.
-3. Else classify open-ended text (after mapping markdown picks above): **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed.
-
-Markdown: **A** or label-matching option A → step 1; **B** or label-matching option B → step 2; otherwise classifier.
+1. **Shared understanding** — host structured “shared understanding reached”, or markdown reply that is **only** **A** or full-width **Ａ** (trimmed, case-insensitive Latin) → session complete; **stop and wait** (do not implement until asked later).
+2. **Holes remain** — host structured “holes remain”, or markdown reply **only** **B** or full-width **Ｂ** (trimmed, case-insensitive Latin) → recompute frontier; **continue**.
+3. Else run the **classifier** (including markdown text that is not bare **A**/**B**, e.g. `A, but …`):
+   - **AFFIRM** → same as step 1 (session complete; stop and wait).
+   - **GAPS** → same as step 2 (recompute frontier; continue).
+   - **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed — tell the user once that shared understanding is **not** confirmed and you are waiting; they may resume the grill when ready.
 
 Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
@@ -97,9 +107,7 @@ Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
 ## `AskUserQuestion`
 
-- 1–4 questions per call, 2–4 **substantive** options each. `header` ≤ 12 characters.
-- Each option needs `label` + `description` (one line: outcome + pros/cons). Recommended tag on `label` only.
-- Prefer one call per preference question. When a question has more than four substantive candidates, send the **four strongest** now and leftover candidates in **another call in the same logical round** only when the tool cap forces it — reuse the same stable question `id`; **the later answer for that id supersedes** any earlier one. Do **not** send leftover discrete candidates through host Other.
+- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** in this call only; weaker candidates become **separate preference items** in a later round. Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
 - Do not add a duplicate free-text option; host Other is open-ended only.
