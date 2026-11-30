@@ -6,7 +6,7 @@ Use the **first** channel whose tool is available in the host's tool list:
 
 1. Cursor `AskQuestion` when that tool exists
 2. `AskUserQuestion` when that tool exists
-3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean — match the Grok Bot question widget **by that tool name when present**, otherwise the first schema match among qualifying tools. If **more than one** tool qualifies, use the **earliest** in the host tool list order. If qualification is **ambiguous**, **skip** step 3 and use step 4.
+3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean **and** returns answers by stable **`id` or `value`** (not display `label` alone). Qualify by **schema**, not tool display name (e.g. a `SendMessage` widget payload with no distinct matching tool entry does **not** qualify). When the Grok Bot question widget is listed by name and its schema matches, prefer that tool; otherwise use the first schema match among qualifying tools. If **more than one** tool qualifies, use the **earliest** in the host tool list order. If qualification is **ambiguous** or options are **label-only** (no stable answer key), **skip** step 3 and use step 4.
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
 If step 3 does not match any listed tool, **skip** it and continue to step 4.
@@ -57,6 +57,12 @@ When **Expected output** calls for the closing confirmation question:
 - Present **exactly two substantive** structured options: (1) shared design understanding reached, (2) holes remain. Do **not** offer implement as a structured option. Do **not** tag either option `(推奨)` / `(Recommended)` — closing is neutral, not a preference pick.
 - Free-text is **always** required on the active channel (per **Free-text / Other**). Open-ended input is **not** a third substantive option.
 - On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options.
+- On structured channels, give each closing option a stable **`id` or `value`** and map host returns by that key **before** matching display text:
+
+| Stable key | Meaning | Also accept (after trim) |
+|------------|---------|---------------------------|
+| `shared_understanding` | Shared design understanding reached | Labels like “shared design understanding reached” only when **no** stable key was returned |
+| `holes_remain` | Holes remain | Labels like “holes remain” only when **no** stable key was returned |
 
 ### Session-end free-text classifier (deterministic)
 
@@ -89,12 +95,12 @@ When the frontier is empty and the user did **not** pick a substantive structure
 
 For each response to session-end confirmation:
 
-1. **Shared understanding** — host structured “shared understanding reached”, or markdown reply that is **only** **A** or full-width **Ａ** (trimmed, case-insensitive Latin) → session complete; **stop and wait** (do not implement until asked later).
-2. **Holes remain** — host structured “holes remain”, or markdown reply **only** **B** or full-width **Ｂ** (trimmed, case-insensitive Latin) → recompute frontier; **continue**.
+1. **Shared understanding** — host structured key `shared_understanding` (or equivalent stable id/value), or display “shared design understanding reached” when no stable key was returned, or markdown reply that is **only** **A** or full-width **Ａ** after **trim** and stripping surrounding markdown/code decoration (e.g. `` `A` ``, `**A**`) — case-insensitive Latin for A → session complete; **stop and wait** (do not implement until asked later).
+2. **Holes remain** — host structured key `holes_remain`, or display “holes remain” when no stable key was returned, or markdown reply **only** **B** or full-width **Ｂ** after the same **trim** and decoration strip — case-insensitive Latin for B → recompute frontier; **continue**.
 3. Else run the **classifier** (including markdown text that is not bare **A**/**B**, e.g. `A, but …`):
    - **AFFIRM** → same as step 1 (session complete; stop and wait).
    - **GAPS** → same as step 2 (recompute frontier; continue).
-   - **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed — tell the user once that shared understanding is **not** confirmed and you are waiting; they may resume the grill when ready.
+   - **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed — tell the user once that shared understanding is **not** confirmed, you are waiting, and **implement only after they ask explicitly in a later message**; they may resume the grill when ready.
 
 Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
@@ -109,7 +115,7 @@ Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
 ## `AskUserQuestion`
 
-- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** here (product impact / blocking risk, your judgment); weaker candidates become **separate preference frontier items** in a later logical round. Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
+- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** here (product impact / blocking risk, your judgment); weaker candidates become **separate preference frontier items** in a later logical round and are **not** asked in this call (present them in a subsequent call in the same logical round when the frontier still lists them). Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
 - Do not add a duplicate free-text option; host Other is open-ended only.
