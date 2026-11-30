@@ -60,7 +60,7 @@ Single source for Step 2 **File Contents** loading ([SKILL.md](SKILL.md) Step 2 
 
 ### Path safety (orchestrator)
 
-Paths from diff metadata may contain spaces or shell metacharacters. Copy each path into a shell variable (for example `path='…'`) and run `git show "$rev:$path"` (or `git show ":$path"` for the index) with the whole `rev:path` or `:$path` token **inside double quotes** — do **not** insert `--` before it (GNU git treats post-`--` tokens as pathspecs, so `git show -- "HEAD:file"` exits 0 with **empty** output). Never splice a raw path literal into the command string.
+Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Assign each path with a safe form (for example `path=$'…'` ANSI-C quoting, or equivalent argv-safe binding); if the path cannot be passed safely, skip **File Contents** and add **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` (or `git show ":$path"` for the index) with the whole `rev:path` or `:$path` token **inside double quotes** — do **not** insert `--` before it (GNU git treats post-`--` tokens as pathspecs, so `git show -- "HEAD:file"` exits 0 with **empty** output). **Empty stdout** from `git show` is not valid **File Contents** — add a **Revision coverage** line for that path. Never splice a raw path literal into the command string.
 
 ### By review target
 
@@ -79,7 +79,7 @@ Before loading File Contents for a PR:
 
 ### Fetch, retry, and Revision coverage
 
-Apply fetch/retry only when `rev` is a **commit object** (`headRefOid`, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"` and retry `git show "$headRefOid:$path"` per path. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** for those paths and list them under **Revision coverage** in the Code Context block (not under **Project Notes**).
+Apply fetch/retry only when `rev` is a **commit object** (`headRefOid`, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"`; if the commit is still missing (common for **fork** PRs whose tip is not on `origin`), run `git fetch origin pull/<N>/head` for the PR number and retry. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** and list paths under **Revision coverage** with a brief reason (e.g. `fork PR — tip commit not available locally — Diff-only`).
 
 ### Deleted or absent paths at the review revision
 
