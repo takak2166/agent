@@ -53,6 +53,7 @@ Summarize each file mechanically as `hunks:<N>, +<A>/-<D>`:
 - `A`: lines starting with `+`, excluding the `+++ b/<path>` header
 - `D`: lines starting with `-`, excluding the `--- a/<path>` header
 - Binary and submodule diffs with no hunks: `hunks:0, +0/-0`
+- Binary paths (`Binary files … differ` with no text hunks): omit **File Contents**; add **Revision coverage**: `<path> — binary (Diff-only)`.
 
 ## File contents at review revision
 
@@ -74,12 +75,12 @@ Paths from diff metadata may contain spaces, quotes, or shell metacharacters. As
 Before loading File Contents for a PR:
 
 - When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths` (union across rounds).
-- When `headRefOid` looks valid but `git cat-file -e "$headRefOid^{commit}"` fails, run **Fetch, retry** once; if the commit is still missing, **Revision coverage** for those paths: `headRefOid object missing after fetch — Diff-only`.
+- When `headRefOid` looks valid but `git cat-file -e "$headRefOid^{commit}"` fails, run **Fetch, retry** once (only after validation above — do not `git fetch` an invalid or empty OID); if the commit is still missing, **Revision coverage** for those paths: `headRefOid object missing after fetch — Diff-only`.
 - When `git show "$headRefOid:$path"` fails for a path that is not a deletion (after fetch/retry), add a per-path **Revision coverage** line with a brief reason; never substitute worktree `Read`.
 
 ### Fetch, retry, and Revision coverage
 
-Apply fetch/retry only when `rev` is a **commit object** (`headRefOid`, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"`; if the commit is still missing (common for **fork** PRs whose tip is not on `origin`), run `git fetch origin pull/<N>/head` for the PR number and retry. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** and list paths under **Revision coverage** with a brief reason (e.g. `fork PR — tip commit not available locally — Diff-only`).
+Apply fetch/retry only when `rev` is a **validated commit object** (`headRefOid` after **PR `headRefOid` validation**, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"`; if the commit is still missing (common for **fork** PRs whose tip is not on `origin`), run `git fetch origin pull/<N>/head` for the PR number and retry. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** and list paths under **Revision coverage** with a brief reason (e.g. `fork PR — tip commit not available locally — Diff-only`).
 
 ### Deleted or absent paths at the review revision
 

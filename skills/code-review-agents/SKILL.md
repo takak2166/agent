@@ -34,7 +34,7 @@ Confirm all four before the eight parallel analysis `Task` calls (Step 8 integra
 Confirm all three before the integration `Task` call (Step 8):
 
 - [ ] **Stated Intent** text matches Step 4 (same across rounds)
-- [ ] **Change Scope** assembled — review-wide Changed Files + full unified diff (Step 7)
+- [ ] **Change Scope** assembled per Step 7 ([agent-prompts.md](agent-prompts.md) integration step 5)
 - [ ] Integration `prompt` assembled per [agent-prompts.md](agent-prompts.md) **How to construct prompts** integration steps 1–6
 
 ## Usage
@@ -79,7 +79,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <full content of each file in this round, labeled by path>
    ```
 
-   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Multi-round:** list only this round's files under Changed Files; repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
+   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Multi-round:** the scoped set is the review-wide **Changed Files** union (protected — no worktree Read/Grep for those paths); list only this round's files under **Changed Files** and load only those paths in **Diff** / **File Contents** (this round's **review targets**). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
 
 5. **Launch the 8 analysis subagents in parallel** — issue 8 `Task` calls in one assistant message so they run concurrently:
 
