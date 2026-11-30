@@ -4,7 +4,7 @@ Preference order (use the **first** channel whose tool is available in the host'
 
 1. Cursor `AskQuestion` when that tool exists
 2. `AskUserQuestion` when that tool exists
-3. A host question/options tool that supports `allowCustom: true` — match the Grok Bot question widget **by that tool name when present**, otherwise by capability: the tool schema or documented contract accepts an options payload with `allowCustom: true`
+3. A question/options tool whose **input schema exposes `allowCustom` as a boolean** on the options payload — match the Grok Bot question widget **by that tool name when present**, otherwise by that schema field (not by informal label shape alone)
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
 If step 3 does not match any listed tool, **skip** it and continue to step 4.
@@ -13,7 +13,8 @@ Ask in the **conversation language**. Default to single-select. Use multi-select
 
 ## Terms
 
-- **Substantive structured option:** A listed choice that commits to a specific interview outcome if selected — **excluding** host Other / free-text fields and markdown **Other / free text** lines (those are parallel free-text paths, not additional substantive options).
+- **Substantive structured option:** A listed choice that commits to a specific interview outcome if selected — **excluding** host Other / free-text fields and markdown **Other / free text** lines (parallel open-ended input only, not extra discrete forks).
+- **Open-ended input:** Host Other / free-text fields or markdown **Other / free text** — for answers that do not map to a pre-listed substantive option. Do **not** route leftover discrete substantive candidates through open-ended input.
 
 ## Free-text / Other
 
@@ -23,50 +24,58 @@ Every grill question — **including session-end confirmation** — must expose 
 |---------|---------------------|------------|
 | Cursor `AskQuestion` | Yes (host "Other") | Do **not** add a duplicate free-text option |
 | `AskUserQuestion` | Yes (host "Other") | Do **not** add a duplicate free-text option |
-| Grok Bot question widget (or step-3 capability match) | Only when `allowCustom: true` | Always set `allowCustom: true`; do **not** add a duplicate free-text option in the option list |
+| Step-3 `allowCustom` tool | When `allowCustom: true` | Always set `allowCustom: true`; do **not** add a duplicate free-text option in the option list |
 | Markdown fallback | No | Always include an explicit **Other / free text** option |
 
-If a decision is not naturally closed, still invent at least two honest structured options. Freeform answers go through the host's built-in free-text field, or through the markdown **Other / free text** option.
+If a decision is not naturally closed, still invent at least two honest structured options. Open-ended answers use the host's built-in free-text field or markdown **Other / free text** only when the user's answer is not one of the listed substantive options.
 
-**After Other / freeform (preference frontier non-empty):** accept it in chat. If the boundary is still unclear, resettle that decision in the **next** logical round. Do not immediately fire a replacement form unless the answer was empty.
+**After open-ended input (preference frontier non-empty):** accept it in chat. If the boundary is still unclear, resettle that decision in the **next** logical round. Do not immediately fire a replacement form unless the answer was empty.
 
 **Logical round = the full current preference frontier.** If the tool caps questions per call, split into sequential calls. Do not recompute the tree until that frontier is fully answered.
 
 ## Option descriptions (all channels)
 
-Every structured option needs a one-line description: what happens if the user chooses it, plus brief pros and cons.
+Every substantive structured option needs a one-line description: what happens if the user chooses it, plus brief pros and cons.
 
-**Recommended answer:** put it first. Tag the label `(推奨)` when the conversation is Japanese, `(Recommended)` when it is English; for any other language use `(Recommended)` unless the user already established a different tag locale in the thread. Use the same locale on the markdown **➡️** recommendation line.
+**Recommended answer:** put the first substantive option. Tag its display text `(推奨)` when the conversation is Japanese, `(Recommended)` when it is English; for any other language use `(Recommended)` unless the user already established a different tag locale in the thread. Session-end confirmation uses the same rule on the first substantive option. Use the same locale on the markdown **➡️** recommendation line.
 
 | Channel | Where the description goes |
 |---------|------------------------------|
-| `AskUserQuestion` | `description` on each option (outcome + pros/cons only; recommended tag stays on `label`) |
+| `AskUserQuestion` | `description` (outcome + pros/cons only; recommended tag on `label` only) |
 | Cursor `AskQuestion` | Append to `label`: `label — <description>` |
-| Grok Bot question widget | Append to label text: `label — <description>` |
-| Markdown fallback | Append after the choice line: `label — <description>` |
+| Step-3 `allowCustom` tool | Prefer separate `description` (or `value` + short `label` + `description`) when the schema provides fields; if only one display string exists, use `label — <description>` and keep `(推奨)` / `(Recommended)` on the label portion only |
+| Markdown fallback | `**<letter>** — <short label> — <description>` per structured option |
 
 ## Session end confirmation
 
 When **Expected output** calls for the closing confirmation question:
 
 - Present **exactly two substantive** structured options: (1) shared design understanding reached, (2) holes remain. Do **not** offer implement as a structured option.
-- Free-text is **always** required on the active channel (per **Free-text / Other** above). The free-text path is **not** a third substantive choice.
-- On markdown fallback, the list shows A, B, and **Other / free text** lines; only A and B count toward the two substantive options.
+- Free-text is **always** required on the active channel (per **Free-text / Other**). Open-ended input is **not** a third substantive option.
+- On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options.
+
+### Session-end free-text classifier (deterministic)
+
+When the frontier is empty and the user did **not** pick a substantive structured option, classify the open-ended reply **in order** (first match wins; case-insensitive on trimmed text):
+
+1. **EMPTY** — whitespace-only or no reply after the confirmation was delivered.
+2. **AFFIRM** — explicit closure without naming new blocking gaps, e.g. states shared understanding / alignment / agreement / "no further questions" / equivalent in the conversation language, and does **not** enumerate new unresolved decisions.
+3. **GAPS** — names remaining holes, disagreements, open questions, or lists concrete items still to settle (including "almost" plus a but/however clause with substantive gaps).
+4. **AMBIGUOUS** — none of the above.
 
 ### After session-end answers (frontier empty)
 
-Apply when the preference frontier is already empty:
-
-| User input | Next step |
-|------------|-----------|
+| Class or input | Next step |
+|----------------|-----------|
 | Structured **shared understanding reached** | Session complete — stop and wait (do not implement until asked later). |
-| Structured **holes remain** | Recompute the preference frontier from the answer; continue the interview (see **Session end** in `SKILL.md`). |
-| Free-text / Other that **clearly affirms** shared understanding | Treat as **shared understanding reached**. |
-| Free-text / Other that **clearly names gaps** or new concerns | Treat as **holes remain** — recompute frontier and continue. |
-| Free-text / Other that is **ambiguous** | Do **not** silently end. Continue with at least one clarifying preference question in the **next** logical round (frontier may be non-empty again). |
-| Empty free-text or no selection (form skipped without input) | Ask once for clarification via the active channel; do not end the session. |
+| Structured **holes remain** | Recompute the preference frontier from the answer; continue the interview (see **Design tree** in `SKILL.md`). |
+| Free-text class **AFFIRM** | Same as structured shared understanding reached. |
+| Free-text class **GAPS** | Same as structured holes remain. |
+| Free-text class **AMBIGUOUS** | Deliver **one** repeat of the session-end confirmation (same two substantive options + free-text). Re-run the classifier on the second reply; if still **AMBIGUOUS** or **EMPTY**, **stop and wait** without marking shared understanding (session not confirmed). |
+| Free-text class **EMPTY** (first reply only) | Deliver **one** repeat of the session-end confirmation; on second **EMPTY**, **stop and wait** without marking shared understanding. |
+| No selection and no text (form dismissed) | Same as **EMPTY**. |
 
-Never silently end the grill on session-end free-text without mapping to shared understanding or continuing for holes / clarification.
+Never silently mark the session confirmed on open-ended input without **AFFIRM** or a structured shared-understanding choice.
 
 ## Cursor `AskQuestion`
 
@@ -79,21 +88,21 @@ Never silently end the grill on session-end free-text without mapping to shared 
 
 ## `AskUserQuestion`
 
-- 1–4 questions per call, 2–4 options each. `header` ≤ 12 characters.
-- Each option needs `label` + `description` (one line: outcome if chosen + pros/cons). Put the recommended tag on the first option's `label` only (per **Option descriptions**); do **not** duplicate it in `description`.
-- Collapse to 4 options; leftover candidates go through host Other / free text.
+- 1–4 questions per call, 2–4 **substantive** options each. `header` ≤ 12 characters.
+- Each option needs `label` + `description` (one line: outcome + pros/cons). Recommended tag on `label` only.
+- When more than four substantive candidates exist for one question, include the **four strongest** in this call; deliver the rest in **another `AskUserQuestion` call in the same logical round** (same `header` when possible). Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
-- Do not add a duplicate free-text option; the host provides one.
+- Do not add a duplicate free-text option; host Other is open-ended only.
 
 ## Grok Bot question widget
 
-Apply this section **only** when step 3 matched (widget name in the tool list **or** capability match for `allowCustom`). Otherwise fall through to markdown fallback.
+Apply **only** when step 3 matched (tool name **or** schema exposes `allowCustom: true` on the options object).
 
 - Set `allowCustom: true` on every question.
-- Append descriptions to each option label: `label — <description>`.
-- Put the recommended tag on the first option's label (before the ` — ` description suffix).
-- Do not list a separate free-text option; `allowCustom` covers it.
+- Map fields per schema: use `value` (or stable `id`) for the answer key, short `label` for display, and `description` for outcome + pros/cons when the tool separates them. Do **not** rely on `label — description` as the returned value when the host returns the full label string.
+- When only one display field exists, use `label — <description>` for rendering but keep `(推奨)` / `(Recommended)` on the label token only.
+- Do not list a separate free-text option; `allowCustom` covers open-ended input.
 
 ## Markdown fallback
 
@@ -102,12 +111,12 @@ Use only when none of the structured-question tools above are available in the h
 ```
 ❓ **Q1** - **<title>**: <body>
 
-- **A** — <what happens if chosen; pros/cons>
-- **B** — <what happens if chosen; pros/cons>
-- **Other / free text** — State your own answer in chat instead of picking A or B.
+- **A** — <short label> — <what happens if chosen; pros/cons>
+- **B** — <short label> — <what happens if chosen; pros/cons>
+(... one line per additional substantive option: **C**, **D**, … as needed — at least two structured lines total ...)
+- **Other / free text** — Answer in chat with your own wording instead of picking a listed option above.
 
-➡️ <recommended answer — same locale as labels: (推奨) on first option when Japanese, (Recommended) when English or other languages per Option descriptions>
+➡️ <recommended answer — locale per **Option descriptions**; name the letter of the recommended structured option>
 ```
 
-Every listed option (including **Other / free text**) must carry its one-line description.
-
+Every structured line and **Other / free text** must carry its one-line description (label portion may repeat the short label).

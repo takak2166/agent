@@ -86,11 +86,11 @@ Session is done when the preference frontier is empty and the user confirms shar
 
 ## Question delivery
 
-Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md) (channel order, free-text, option descriptions, session-end confirmation, markdown template). Use one recommended-tag locale per round — the conversation language. Each round: follow **Expected output** above.
+Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md). Each round: follow **Expected output** above.
 
 ## Session end
 
-When the preference frontier is empty, follow **Expected output** → **Session end** (confirmation question only; do **not** offer implement). Apply **After session-end answers** in [`reference/question-delivery.md`](reference/question-delivery.md) for structured choices and free-text — never silently end on ambiguous free-text. If the outcome is holes remain (structured or mapped free-text), recompute the frontier and continue. Implement only on a later explicit request.
+When the preference frontier is empty, follow **Expected output** → **Session end**. Apply [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** (including **Session-end free-text classifier** and **After session-end answers**). Do **not** offer implement. Implement only on a later explicit request.
 
 ## Restrictions
 
