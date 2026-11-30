@@ -103,6 +103,11 @@ jobs:
           LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
           REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
 
+          cleanup_dispatch_temp() {
+            rm -f "${CURL_STDERR}" "${RESPONSE}"
+          }
+          trap cleanup_dispatch_temp EXIT
+
           set +e
           HTTP_CODE="$(
             curl --fail-with-body -sS --max-time 30 \
@@ -117,7 +122,6 @@ jobs:
           )"
           CURL_EXIT=$?
           set -e
-          rm -f "${CURL_STDERR}"
 
           case "${HTTP_CODE}" in
             ''|*[!0-9]*) HTTP_SAFE_FAIL=none; HTTP_SAFE_OK=unknown ;;
@@ -129,6 +133,10 @@ jobs:
               printf 'review-bot-rereview curl diagnostic (stderr only, sanitized): ' >&2
               head -c 120 "${CURL_STDERR}" \
                 | LC_ALL=C tr -cd '[:print:]' \
+                | sed -E \
+                  -e 's|https?://[^[:space:]]*|https_REDACTED|g' \
+                  -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/REDACTED_IP/g' \
+                  -e 's/[Hh]ost:? [^[:space:]]+/host_REDACTED/g' \
                 | tr '%\r\n:' '____' \
                 >&2 || true
               printf '\n' >&2
@@ -141,10 +149,8 @@ jobs:
                 >&2 || true
               printf '\n' >&2
             fi
-            rm -f "${CURL_STDERR}"
             echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE_FAIL} delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE}"
             exit "${CURL_EXIT}"
           fi
 
-          rm -f "${CURL_STDERR}"
           echo "::notice title=review-bot-rereview dispatch::delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE} http=${HTTP_SAFE_OK}"

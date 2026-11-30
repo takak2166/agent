@@ -105,6 +105,6 @@ POST body (JSON):
 
 `X-Hub-Signature-256` is `sha256=<hex>` where `<hex>` is HMAC-SHA256 of the raw POST body bytes using the webhook secret (GitHub webhook style). The reusable workflow runs an **inline** `python3` heredoc in a `run:` step (no checkout, no `uses: ./.github/actions/...`, so caller workspaces never resolve a missing local action path).
 
-On webhook `curl` failure, the job emits `::error::` with **only** `curl_exit` and a sanitized HTTP code. A short response body prefix is written to **stderr** only (not inside workflow commands), with `%`, CR, LF, and `:` replaced. `curl` stderr is redirected to a temp file and **discarded** (host/URL fragments from `curl -sS` are never printed). Webhook URLs and secrets are never logged.
+On webhook `curl` failure, the job emits `::error::` with sanitized `curl_exit`, HTTP code, `delivery_id`, `repo`, `pr`, and `label` (same allowlist rules as success notices). A short **sanitized** response-body prefix and a **sanitized** curl stderr snippet may be written to **stderr** only (not inside workflow commands), with `%`, CR, LF, and `:` replaced plus URL/host/IP redaction on curl stderr. Temp files are removed on exit (`trap`); webhook URLs and secrets are never logged.
 
 HTTP codes in annotations: non-digit values become `none` (failure path) or `unknown` (success path). Digit-only values are kept as-is, including `000` when curl reports no HTTP response.

@@ -82,9 +82,35 @@ jobs:
           for needle in \
             "head -c 120" \
             "LC_ALL=C tr -cd '[:print:]'" \
-            "tr '%\\r\\n:' '____'"; do
+            "tr '%\\r\\n:' '____'" \
+            "https_REDACTED" \
+            "host_REDACTED" \
+            "REDACTED_IP"; do
             grep -Fq "${needle}" "${CANON}"
             grep -Fq "${needle}" "${WF}"
           done
+          grep -Fq 'trap cleanup_dispatch_temp EXIT' "${WF}"
+          python3 <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          wf = pathlib.Path(".github/workflows/review-bot-rereview.yml").read_text()
+          diag = wf.find("curl diagnostic (stderr only, sanitized)")
+          trap_line = wf.find("trap cleanup_dispatch_temp EXIT")
+          early_rm = re.search(
+              r'set -e\n\s*rm -f "\$\{CURL_STDERR\}"',
+              wf,
+          )
+          if trap_line < 0 or diag < 0 or trap_line > diag:
+              print("trap must be registered before curl stderr diagnostics", file=sys.stderr)
+              raise SystemExit(1)
+          if early_rm and early_rm.start() < diag:
+              print("CURL_STDERR must not be removed before failure diagnostics", file=sys.stderr)
+              raise SystemExit(1)
+          if re.search(r'(echo|printf).*\$\{WEBHOOK_(URL|SECRET)\}', wf):
+              print("workflow must not print webhook URL or secret", file=sys.stderr)
+              raise SystemExit(1)
+          PY
       - name: Verify dispatch log sanitization helpers
         run: bash .github/scripts/review-bot-rereview-sanitize.sh
