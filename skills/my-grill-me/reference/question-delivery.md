@@ -85,7 +85,7 @@ When the frontier is empty and the user did **not** pick a substantive structure
 
 ### Session-end response handling (frontier empty)
 
-**confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty, after **GAPS** led to a recomputed frontier that is **empty** again, or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
+**confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty; after a **holes remain** outcome — structured option **B** or classifier **GAPS** — and the recomputed frontier is **empty** again; or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
 
 For each response to session-end confirmation:
 
