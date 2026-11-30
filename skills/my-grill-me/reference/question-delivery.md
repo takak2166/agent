@@ -5,7 +5,7 @@
 Use the **first** channel whose tool is available in the host's tool list:
 
 1. Cursor `AskQuestion` when that tool exists
-2. `AskUserQuestion` when that tool exists
+2. `AskUserQuestion` when that tool exists — **except** for a preference question with **more than four** substantive options in total: skip step 2 for that question and use step 1 if available, otherwise continue from step 3 (see **`AskUserQuestion`**)
 3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean **and** returns answers by stable **`id` or `value`** (not display `label` alone). Qualify by **schema**, not tool display name (e.g. a `SendMessage` widget payload with no distinct matching tool entry does **not** qualify). When the Grok Bot question widget is listed by name and its schema matches, prefer that tool; otherwise use the first schema match among qualifying tools. If **more than one** tool qualifies, use the **earliest** in the host tool list order. If qualification is **ambiguous** or options are **label-only** (no stable answer key), **skip** step 3 and use step 4.
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
@@ -69,7 +69,7 @@ When **Expected output** calls for the closing confirmation question:
 When the frontier is empty and the user did **not** pick a substantive structured option, classify the open-ended reply **in order** in the **conversation language** (first match wins; trim whitespace; case-insensitive for Latin). Never treat **AMBIGUOUS** as **AFFIRM** or **GAPS**. Bare **A**/**B** / **Ａ**/**Ｂ** mapping is only in **Session-end response handling** steps 1–2, not via this classifier.
 
 1. **EMPTY** — whitespace-only, no reply, or form dismissed with no text.
-2. **GAPS** — names remaining holes, disagreements, open questions, or lists items still to settle; **including** assent followed by blocking gaps (e.g. "yes, but …", "aligned except …").
+2. **GAPS** — names any remaining hole, disagreement, or open question to settle, **at any severity** (still open ≠ production-blocking). **Including** assent followed by gaps (e.g. "yes, but …", "Looks good, but …", "aligned except …").
 3. **AFFIRM** — explicit shared-understanding closure with **no** GAPS signals above.
 4. **AMBIGUOUS** — none of the above, including short acks with no closure signal (e.g. `OK`, `sure`, bare `はい` / `yes`) unless they match an **AFFIRM** example above.
 
@@ -102,7 +102,7 @@ For each response to session-end confirmation:
    - **GAPS** → same as step 2 (recompute frontier; continue).
    - **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed — tell the user once that shared understanding is **not** confirmed, you are waiting, and **implement only after they ask explicitly in a later message**; they may resume the grill when ready.
 
-Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
+**Session complete** (same as “confirmed” here) only via step 1 — including classifier **AFFIRM** routed through step 3. Never session-complete on structured **B**, classifier **GAPS**, **EMPTY**, or **AMBIGUOUS**. At most one repeat per sequence.
 
 ## Cursor `AskQuestion`
 
@@ -115,7 +115,7 @@ Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
 ## `AskUserQuestion`
 
-- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** here (product impact / blocking risk, your judgment); weaker candidates become **separate preference frontier items** in a later logical round and are **not** asked in this call (present them in a subsequent call in the same logical round when the frontier still lists them). Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
+- 1–4 questions per call; `header` ≤ 12 characters. Use `AskUserQuestion` **only** when that preference question has **at most four** substantive options total — otherwise **skip** it per **Preference order** (Cursor `AskQuestion`, a qualifying step-3 widget, or markdown). For a question on this channel, list **all** its substantive options (2–4) in **one** call; **do not** split one question across calls. When this channel is skipped for `>4`, leftover substantive options are **not** dropped: they remain separate **derived or follow-on** frontier items and are asked later on a channel that can show them, not as alternate answers to a decision already settled this round. Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
 - Do not add a duplicate free-text option; host Other is open-ended only.
