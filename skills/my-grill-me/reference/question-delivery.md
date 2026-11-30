@@ -3,7 +3,7 @@
 Preference order (use the **first** channel whose tool is available in the host's tool list):
 
 1. Cursor `AskQuestion` when that tool exists
-2. Claude `AskUserQuestion` when that tool exists
+2. `AskUserQuestion` when that tool exists (Claude Code, OpenCode, …)
 3. A host question/options tool that supports `allowCustom: true` — match the Grok Bot question widget **by that tool name when present**, otherwise by capability: the tool schema or documented contract accepts an options payload with `allowCustom: true`
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
@@ -22,7 +22,7 @@ Every grill question — **including session-end confirmation** — must expose 
 | Channel | Built-in free text? | What to do |
 |---------|---------------------|------------|
 | Cursor `AskQuestion` | Yes (host "Other") | Do **not** add a duplicate free-text option |
-| Claude `AskUserQuestion` | Yes (host "Other") | Do **not** add a duplicate free-text option |
+| `AskUserQuestion` | Yes (host "Other") | Do **not** add a duplicate free-text option |
 | Grok Bot question widget (or step-3 capability match) | Only when `allowCustom: true` | Always set `allowCustom: true`; do **not** add a duplicate free-text option in the option list |
 | Markdown fallback | No | Always include an explicit **Other / free text** option |
 
@@ -40,7 +40,7 @@ Every structured option needs a one-line description: what happens if the user c
 
 | Channel | Where the description goes |
 |---------|------------------------------|
-| Claude `AskUserQuestion` | `description` on each option (outcome + pros/cons only; recommended tag stays on `label`) |
+| `AskUserQuestion` | `description` on each option (outcome + pros/cons only; recommended tag stays on `label`) |
 | Cursor `AskQuestion` | Append to `label`: `label — <description>` |
 | Grok Bot question widget | Append to label text: `label — <description>` |
 | Markdown fallback | Append after the choice line: `label — <description>` |
@@ -77,7 +77,7 @@ Never silently end the grill on session-end free-text without mapping to shared 
 - Put the recommended tag on the first option's label (before the ` — ` description suffix).
 - Do not add a duplicate free-text option; the host provides one.
 
-## Claude `AskUserQuestion`
+## `AskUserQuestion` (Claude Code, OpenCode, …)
 
 - 1–4 questions per call, 2–4 options each. `header` ≤ 12 characters.
 - Each option needs `label` + `description` (one line: outcome if chosen + pros/cons). Put the recommended tag on the first option's `label` only (per **Option descriptions**); do **not** duplicate it in `description`.
