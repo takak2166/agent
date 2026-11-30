@@ -92,7 +92,7 @@ Confirm all three before the integration `Task` call (Step 8):
 
 7. **Assemble integration inputs** — once per review (not per round), before the integration `Task`:
    - **Stated Intent** — same text used in Step 4 (identical across rounds).
-   - **Change Scope** — per [agent-prompts.md](agent-prompts.md) integration step 5; include review-wide **Revision coverage** (union across rounds) when Step 2/4 produced any Diff-only paths.
+   - **Change Scope** — per [agent-prompts.md](agent-prompts.md) **How to construct prompts** (integration agent, step 5); include review-wide **Revision coverage** (union across rounds) when Step 2/4 produced any Diff-only paths.
 
 8. **Launch the integration subagent** — issue a single `Task` call:
 
@@ -102,7 +102,7 @@ Confirm all three before the integration `Task` call (Step 8):
    | `description` | `"Integrate review findings"` |
    | `prompt` | Assemble per [agent-prompts.md](agent-prompts.md) **How to construct prompts** integration steps 1–6 |
 
-9. **Present the final review** — show the integration subagent's report only through **Agent Agreement Matrix** (verbatim; do not truncate specialist blocks inside the report). **Stop there** — do not append sections forbidden by **Shared: Final Report Format** in [agent-prompts.md](agent-prompts.md) (including in the user-facing reply). If the user asks for ship/hold or merge verdicts, decline in one sentence and point to external reviewer bots. Then offer to drill down into any area.
+9. **Present the final review** — show the integration subagent's report only through **Agent Agreement Matrix** (verbatim; do not truncate specialist blocks inside the report). When Step 7 **Change Scope** included **Revision coverage**, confirm the report's **Coverage Gap** or **Overview** explicitly states Diff-only degradation; if missing, tell the user which paths were Diff-only before the report body. **Stop there** — do not append sections forbidden by **Shared: Final Report Format** in [agent-prompts.md](agent-prompts.md) (including in the user-facing reply). If the user asks for ship/hold or merge verdicts, decline in one sentence and point to external reviewer bots. Then offer to drill down into any area.
 
 ## Agent roster
 

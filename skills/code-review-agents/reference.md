@@ -83,7 +83,7 @@ Apply fetch/retry only when `rev` is a **commit object** (`headRefOid`, or `HEAD
 
 ### Deleted or absent paths at the review revision
 
-When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show "$rev:$path"` fails because the blob is absent at that commit. Do **not** `Read` the worktree for in-scope paths. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
+When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show "$rev:$path"` (or `git show ":$path"` for staged-only deletes) fails because the blob is absent at that revision. Do **not** `Read` the worktree for that in-scope delete on PR/commit/index targets where **File Contents** must match the diff revision. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
 
 When `git show` fails for other reasons after fetch/retry, use the same **Revision coverage** pattern with a brief reason (`Diff-only for these paths`).
 
