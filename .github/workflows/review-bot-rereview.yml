@@ -103,7 +103,7 @@ jobs:
 
           set +e
           HTTP_CODE="$(
-            curl --fail -sS --max-time 30 \
+            curl --fail-with-body -sS --max-time 30 \
               --retry 2 --retry-delay 5 --retry-all-errors \
               -o "${RESPONSE}" \
               -w '%{http_code}' \

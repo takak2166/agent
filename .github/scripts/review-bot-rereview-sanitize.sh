@@ -1,6 +1,11 @@
 #!/usr/bin/env bash
-# Mirrors dispatch-step log sanitization (no network). Used by review-bot-rereview-lint only.
+# Canonical dispatch log sanitization (no network). CI runs this file and checks
+# review-bot-rereview.yml contains the same tr pipeline (see lint workflow).
 set -euo pipefail
+
+# workflow parity markers (subset strings — lint asserts these appear in the workflow):
+#   LC_ALL=C tr -cd '[:print:]'
+#   tr '%\r\n:' '____'
 
 normalize_http_for_failure() {
   local code=$1

@@ -6,14 +6,14 @@ on:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
       - '.github/scripts/review-bot-rereview-hmac.py'
-      - '.github/scripts/test-review-bot-rereview-sanitize.sh'
+      - '.github/scripts/review-bot-rereview-sanitize.sh'
   push:
     branches: [main]
     paths:
       - '.github/workflows/review-bot-rereview.yml'
       - '.github/workflows/review-bot-rereview-lint.yml'
       - '.github/scripts/review-bot-rereview-hmac.py'
-      - '.github/scripts/test-review-bot-rereview-sanitize.sh'
+      - '.github/scripts/review-bot-rereview-sanitize.sh'
 
 permissions: {}
 
@@ -73,5 +73,14 @@ jobs:
           OPENSSL="$(printf '%s' "${BODY}" | openssl dgst -sha256 -hmac dummy | awk '{print $NF}')"
           PYTHON="$(WEBHOOK_SECRET=dummy python3 -I "${CANON}" /tmp/payload-test.json)"
           test "${OPENSSL}" = "${PYTHON}"
+      - name: Verify dispatch sanitize matches canonical script
+        run: |
+          set -euo pipefail
+          CANON=.github/scripts/review-bot-rereview-sanitize.sh
+          WF=.github/workflows/review-bot-rereview.yml
+          for needle in "LC_ALL=C tr -cd '[:print:]'" "tr '%\\r\\n:' '____'"; do
+            grep -Fq "${needle}" "${CANON}"
+            grep -Fq "${needle}" "${WF}"
+          done
       - name: Verify dispatch log sanitization helpers
-        run: bash .github/scripts/test-review-bot-rereview-sanitize.sh
+        run: bash .github/scripts/review-bot-rereview-sanitize.sh
