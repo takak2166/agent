@@ -51,14 +51,14 @@ jobs:
     with:
       bot: devin
     secrets:
-      webhook_url: ${{ secrets.DEVIN_REVIEW_WEBHOOK_URL }}
-      webhook_secret: ${{ secrets.DEVIN_REVIEW_WEBHOOK_SECRET }}
+      webhook_url: ${{ secrets.DEVIN_REREVIEW_WEBHOOK_URL }}
+      webhook_secret: ${{ secrets.DEVIN_REREVIEW_WEBHOOK_SECRET }}
 ```
 
 Register repository secrets:
 
-- `DEVIN_REVIEW_WEBHOOK_URL`
-- `DEVIN_REVIEW_WEBHOOK_SECRET`
+- `DEVIN_REREVIEW_WEBHOOK_URL`
+- `DEVIN_REREVIEW_WEBHOOK_SECRET`
 
 ## OpenCode (caller workflow)
 
