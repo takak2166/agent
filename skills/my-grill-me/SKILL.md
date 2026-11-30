@@ -73,7 +73,7 @@ Running **existing** code, tests, or traces to learn the current system is look-
 **Session end (preference frontier empty):**
 
 1. Summary of all settled decisions, plus remaining parked empirical items (settle those by observation after the grill, not by asking now).
-2. One confirmation question via the question tool (or markdown fallback) with exactly **two substantive** structured choices: shared understanding reached, or holes remain. Free-text on the active channel is always available per **Question delivery** (host free-text field, `allowCustom`, or markdown **Other / free text**); it is not a third substantive choice. Do **not** offer implement.
+2. One confirmation question delivered per **Session end confirmation** in [`reference/question-delivery.md`](reference/question-delivery.md). Do **not** offer implement.
 3. Stop and wait.
 
 ## Design tree
@@ -90,11 +90,7 @@ Deliver preference-frontier questions per [`reference/question-delivery.md`](ref
 
 ## Session end
 
-When the preference frontier is empty, follow **Expected output** → **Session end** (confirmation question only; do **not** offer implement). If holes remain, recompute the frontier and continue. Implement only on a later explicit request.
-
-## Additional resources
-
-- Question tools: [`reference/question-delivery.md`](reference/question-delivery.md)
+When the preference frontier is empty, follow **Expected output** → **Session end** (confirmation question only; do **not** offer implement). Apply **After session-end answers** in [`reference/question-delivery.md`](reference/question-delivery.md) for structured choices and free-text — never silently end on ambiguous free-text. If the outcome is holes remain (structured or mapped free-text), recompute the frontier and continue. Implement only on a later explicit request.
 
 ## Restrictions
 
