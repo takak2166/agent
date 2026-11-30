@@ -100,6 +100,8 @@ jobs:
           RESPONSE="${RUNNER_TEMP}/curl-response.bin"
           CURL_STDERR="${RUNNER_TEMP}/curl-stderr.bin"
           : > "${CURL_STDERR}"
+          LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
+          REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
 
           set +e
           HTTP_CODE="$(
@@ -123,6 +125,14 @@ jobs:
           esac
 
           if [ "${CURL_EXIT}" -ne 0 ]; then
+            if [ -f "${CURL_STDERR}" ] && [ -s "${CURL_STDERR}" ]; then
+              printf 'review-bot-rereview curl diagnostic (stderr only, sanitized): ' >&2
+              head -c 120 "${CURL_STDERR}" \
+                | LC_ALL=C tr -cd '[:print:]' \
+                | tr '%\r\n:' '____' \
+                >&2 || true
+              printf '\n' >&2
+            fi
             if [ -f "${RESPONSE}" ] && [ -s "${RESPONSE}" ]; then
               printf 'review-bot-rereview response prefix (stderr only): ' >&2
               head -c 120 "${RESPONSE}" \
@@ -131,10 +141,10 @@ jobs:
                 >&2 || true
               printf '\n' >&2
             fi
-            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE_FAIL}"
+            rm -f "${CURL_STDERR}"
+            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE_FAIL} delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE}"
             exit "${CURL_EXIT}"
           fi
 
-          LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
-          REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
+          rm -f "${CURL_STDERR}"
           echo "::notice title=review-bot-rereview dispatch::delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE} http=${HTTP_SAFE_OK}"

@@ -19,14 +19,14 @@ Dispatch runs only when:
 
 ## Reliability and observability
 
-- **Retries:** outbound `curl` uses `--fail-with-body` (4xx/5xx still write the response body for failure diagnostics), `--retry 2 --retry-delay 5 --retry-all-errors` for transient network errors.
+- **Retries:** outbound `curl` uses `--fail-with-body`, `--retry 2 --retry-delay 5`, and `--retry-all-errors`. Together with `--fail-with-body`, curl may retry some HTTP 4xx/5xx responses as well as connection-level failures (not only DNS/timeouts). That favors brief upstream blips; permanent misconfiguration (for example steady 401/404) still fails after retries. Receivers should remain idempotent on `delivery_id`.
 - **`delivery_id`:** `<run_id>-<run_attempt>` is unique per workflow run. Receivers should treat unknown `delivery_id` as a new delivery; duplicate `delivery_id` may be ignored for idempotency.
 - **Failures:** the job fails on non-2xx HTTP or exhausted retries. The re-review label is **not** removed automatically — apply the label again after fixing configuration or receiver issues.
-- **Logs:** successful dispatches emit a `::notice::` with `delivery_id`, `repo`, `pr`, `label`, and HTTP status only (no URL, no response body).
+- **Logs:** successful dispatches emit a `::notice::` with `delivery_id`, `repo`, `pr`, `label`, and HTTP status only (no URL, no response body). Failures emit a `::error::` with the same sanitized identifiers plus `curl_exit` and HTTP code. Transient curl stderr and a sanitized response-body prefix may appear on stderr only (never the webhook URL or secrets).
 
 ## Verification (this repository)
 
-On pull requests that touch the workflow files, CI runs `actionlint`, verifies the dispatch-step `tr` sanitization pipeline matches `.github/scripts/review-bot-rereview-sanitize.sh`, runs that script’s self-tests, and checks the inline HMAC heredoc against `.github/scripts/review-bot-rereview-hmac.py` with a fixed test vector (`openssl dgst` vs `python3 -I` on the same JSON bytes). Locally:
+On pull requests that touch the workflow files, CI runs `actionlint`, verifies a fixed set of sanitization substrings in the dispatch step matches the markers documented in `.github/scripts/review-bot-rereview-sanitize.sh` (subset check, not full-file equality), runs that script’s self-tests, and checks the inline HMAC heredoc against `.github/scripts/review-bot-rereview-hmac.py` with a fixed test vector (`openssl dgst` vs `python3 -I` on the same JSON bytes). Locally:
 
 ```bash
 actionlint .github/workflows/review-bot-rereview.yml
@@ -59,6 +59,8 @@ Register repository secrets:
 
 - `DEVIN_REREVIEW_WEBHOOK_URL`
 - `DEVIN_REREVIEW_WEBHOOK_SECRET`
+
+If you previously registered Devin webhook secrets whose names used `REVIEW` instead of `REREVIEW`, copy the same values into `DEVIN_REREVIEW_WEBHOOK_URL` and `DEVIN_REREVIEW_WEBHOOK_SECRET`, update caller workflow `secrets:` mappings, and remove the superseded secret names when nothing else uses them. This workflow only reads the `DEVIN_REREVIEW_*` pair.
 
 ## OpenCode (caller workflow)
 

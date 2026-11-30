@@ -78,7 +78,11 @@ jobs:
           set -euo pipefail
           CANON=.github/scripts/review-bot-rereview-sanitize.sh
           WF=.github/workflows/review-bot-rereview.yml
-          for needle in "LC_ALL=C tr -cd '[:print:]'" "tr '%\\r\\n:' '____'"; do
+          # Subset strings only (HMAC uses full-file equality). Needles match sanitize.sh header.
+          for needle in \
+            "head -c 120" \
+            "LC_ALL=C tr -cd '[:print:]'" \
+            "tr '%\\r\\n:' '____'"; do
             grep -Fq "${needle}" "${CANON}"
             grep -Fq "${needle}" "${WF}"
           done

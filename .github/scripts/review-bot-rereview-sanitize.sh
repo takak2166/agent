@@ -3,7 +3,8 @@
 # review-bot-rereview.yml contains the same tr pipeline (see lint workflow).
 set -euo pipefail
 
-# workflow parity markers (subset strings — lint asserts these appear in the workflow):
+# Workflow parity (subset check via grep -Fq in lint — not byte-for-byte with this file):
+#   head -c 120
 #   LC_ALL=C tr -cd '[:print:]'
 #   tr '%\r\n:' '____'
 
