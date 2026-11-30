@@ -1,17 +1,19 @@
 # Question delivery (my-grill-me)
 
-Preference order (use the **first** channel whose tool is available in the host's tool list):
+## Preference order
+
+Use the **first** channel whose tool is available in the host's tool list:
 
 1. Cursor `AskQuestion` when that tool exists
 2. `AskUserQuestion` when that tool exists
-3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean — match the Grok Bot question widget **by that tool name when present**, otherwise the first schema match. If more than one tool qualifies or the match is ambiguous, **skip** step 3 and use step 4.
+3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean — match the Grok Bot question widget **by that tool name when present**, otherwise the first schema match among qualifying tools. If **more than one** tool qualifies, use the **earliest** in the host tool list order. If qualification is **ambiguous**, **skip** step 3 and use step 4.
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
 If step 3 does not match any listed tool, **skip** it and continue to step 4.
 
 Ask in the **conversation language**. Default to single-select. Use multi-select only when the decision is a set.
 
-**Contents:** [Terms](#terms) · [Free-text / Other](#free-text--other) · [Option descriptions](#option-descriptions-all-channels) · [Session end confirmation](#session-end-confirmation) · [Cursor `AskQuestion`](#cursor-askquestion) · [`AskUserQuestion`](#askuserquestion) · [Grok Bot question widget](#grok-bot-question-widget) · [Markdown fallback](#markdown-fallback)
+**Contents:** [Preference order](#preference-order) · [Terms](#terms) · [Free-text / Other](#free-text--other) · [Option descriptions](#option-descriptions-all-channels) · [Session end confirmation](#session-end-confirmation) · [Cursor `AskQuestion`](#cursor-askquestion) · [`AskUserQuestion`](#askuserquestion) · [Step-3 question widget](#step-3-question-widget-grok-bot) · [Markdown fallback](#markdown-fallback)
 
 ## Terms
 
@@ -63,7 +65,7 @@ When the frontier is empty and the user did **not** pick a substantive structure
 1. **EMPTY** — whitespace-only, no reply, or form dismissed with no text.
 2. **GAPS** — names remaining holes, disagreements, open questions, or lists items still to settle; **including** assent followed by blocking gaps (e.g. "yes, but …", "aligned except …").
 3. **AFFIRM** — explicit shared-understanding closure with **no** GAPS signals above.
-4. **AMBIGUOUS** — none of the above.
+4. **AMBIGUOUS** — none of the above, including short acks with no closure signal (e.g. `OK`, `sure`, bare `はい` / `yes`) unless they match an **AFFIRM** example above.
 
 | Example reply (EN) | Class |
 |--------------------|-------|
@@ -83,7 +85,7 @@ When the frontier is empty and the user did **not** pick a substantive structure
 
 ### Session-end response handling (frontier empty)
 
-**confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty, or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
+**confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty, after **GAPS** led to a recomputed frontier that is **empty** again, or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
 
 For each response to session-end confirmation:
 
@@ -107,14 +109,14 @@ Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
 ## `AskUserQuestion`
 
-- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** in this call only; weaker candidates become **separate preference items** in a later round. Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
+- 1–4 questions per call, 2–4 **substantive** options each; `header` ≤ 12 characters. **Do not** split one preference question across calls — when a question has more than four substantive candidates, include the **four strongest** here (product impact / blocking risk, your judgment); weaker candidates become **separate preference frontier items** in a later logical round. Each option needs `label` + `description` (one line: outcome + pros/cons); recommended tag on `label` only. Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
 - Do not add a duplicate free-text option; host Other is open-ended only.
 
-## Grok Bot question widget
+## Step-3 question widget (Grok Bot)
 
-Apply **only** when preference-order **step 3** matched that tool (`options` array **and** `allowCustom: true`, same gate as step 3).
+Apply **only** when **Preference order** step 3 matched that tool (`options` array **and** `allowCustom: true`, same gate as step 3).
 
 - Set `allowCustom: true` on every question.
 - Map fields per schema: use `value` (or stable `id`) for the answer key, short `label` for display, and `description` for outcome + pros/cons when the tool separates them. Do **not** rely on `label — description` as the returned value when the host returns the full label string.

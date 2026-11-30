@@ -67,7 +67,7 @@ Running **existing** code, tests, or traces to learn the current system is look-
 
 1. Short **settled decisions** list (bullets).
 2. **Looked-up facts** this round (one line each) and **parked empirical** items (what to observe later, what it unlocks). Omit a subsection when empty.
-3. Deliver the **preference** frontier via [`reference/question-delivery.md`](reference/question-delivery.md) **Preference order** (steps 1–4; batched only when the tool caps questions per call).
+3. Deliver the **preference** frontier via [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** (steps **1–4** there; batched only when the tool caps questions per call).
 4. No implementation, edits, prototypes, or other action on the interview subject.
 
 **Session end (preference frontier empty):**
