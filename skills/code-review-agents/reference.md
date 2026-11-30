@@ -17,7 +17,7 @@ Read this file when Step 1 of [SKILL.md](SKILL.md) hits an edge case, or when St
 
 Treat a bare integer as a PR number by default; treat anything else as a base branch name for `git diff`. When the argument is a bare integer, run `git branch --list <arg>` first:
 
-- Matching branch exists → ask the user: 「`<arg>` は PR 番号ですか？それともブランチ名ですか？」
+- Matching branch exists → ask the user: 「`<arg>` は PR 番号ですか？それともブランチ名ですか？」 **Stop** — do not call `gh pr view` or `gh pr diff` for that integer until the user answers. A skipped, failed, or unavailable user prompt is **not** permission to assume a PR number.
 - No match → proceed as a PR number
 
 ### Missing base branch (base-branch argument)
@@ -116,7 +116,7 @@ If that command fails (auth, network, or an older `gh` without `closingIssuesRef
 Assemble **Stated Intent** for the Code Context block (Step 4):
 
 1. **PR** — `title` on its own line, then the full `body` (or `(empty)`), applying the truncation rule above.
-2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` (not `title`/`body`). For each entry, run `gh issue view <number> -R <repository.owner.login>/<repository.name> --json title,body` (derive `-R` from `repository.nameWithOwner` when present). On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
+2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` with nested `owner.login` and `name` (not issue `title`/`body`; gh does not export `repository.nameWithOwner` on this field). Build `-R` as `owner.login` + `/` + `name` from that `repository` object, then run `gh issue view <number> -R <owner>/<repo> --json title,body`. On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
 
 Repeat the same **Stated Intent** text in every round of a multi-round review.
 
@@ -132,7 +132,7 @@ Optionally append the output of `git log -5 --format=%s <base>..HEAD` for base-b
 
 ## Context budget and rounds
 
-Estimate the budget by treating the assembled Code Context block (Changed Files + Stated Intent + Diff + File Contents) as a single string and using its character length; approximate from file sizes when an exact count is unavailable. Split into multiple review rounds when one round would exceed ~50 000 characters. Reserve roughly **35 000–38 000 characters** per round for Diff + File Contents; keep **Stated Intent** within the **12 000-character** aggregate cap in **Stated intent** so intent text does not consume the whole round budget.
+Estimate the budget by treating the assembled Code Context block (**Scoped set (review-wide)** + Changed Files + Stated Intent + Diff + File Contents) as a single string and using its character length; approximate from file sizes when an exact count is unavailable. **Scoped set** is repeated unchanged in every round — count it once per round toward the per-round limit. Split into multiple review rounds when one round would exceed ~50 000 characters. Reserve roughly **35 000–38 000 characters** per round for Diff + File Contents; keep **Stated Intent** within the **12 000-character** aggregate cap in **Stated intent** so intent text does not consume the whole round budget.
 
 - **Grouping heuristic**, in order: directory or module → language → size, keeping each group under the limit.
 - **Diff per round**: include only the `diff --git ...` blocks for that round's files.

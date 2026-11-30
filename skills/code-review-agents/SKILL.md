@@ -24,7 +24,7 @@ Subagents carry their own constraints: copy **Shared: Restrictions** from [agent
 
 Confirm all four before the eight parallel analysis `Task` calls (Step 8 integration uses the same **Shared: Restrictions** rule separately):
 
-- [ ] Code Context block for the current round is complete — Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** (structure only) and/or **Revision coverage** (omitted File Contents) only when Step 2 requires them (Step 4)
+- [ ] Code Context block for the current round is complete — **Scoped set (review-wide)** + Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** (structure only) and/or **Revision coverage** (omitted File Contents) only when Step 2 requires them (Step 4)
 - [ ] [agent-prompts.md](agent-prompts.md) read (Step 3)
 - [ ] Launch plan ready: all 8 analysis `Task` calls will go in one assistant message (Step 5)
 - [ ] Each of the 8 analysis `Task` prompts starts with **Shared: Restrictions** from [agent-prompts.md](agent-prompts.md)
@@ -60,8 +60,11 @@ Confirm all three before the integration `Task` call (Step 8):
 4. **Build the shared Code Context block** — assemble this text once per round and embed it in every analysis prompt:
 
    ```
+   ## Scoped set (review-wide)
+   <every path in scope for this review, one path per line — identical in every round; required so analysis subagents know the full union per **Shared: Restrictions** even when **Changed Files** lists only this round>
+
    ## Changed Files
-   <changed files, one line of summary each>
+   <this round's files only — one line of summary each>
 
    ## Stated Intent
    <PR title and body; linked issue title/body when available — see reference.md **Stated intent**. For non-PR targets, use the non-PR fallback text from **Branch or working-tree targets** in that section.>
@@ -70,7 +73,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <optional — omit when Step 2 found no structure facts: e.g. "no test directory exists"; do not use this heading for omitted File Contents>
 
    ## Revision coverage
-   <optional — omit when every scoped file has File Contents: paths omitted, why (e.g. missing `headRefOid` after fetch), and "Diff-only for these paths">
+   <optional — omit when every path in **Scoped set (review-wide)** has File Contents; otherwise list all Diff-only paths for the review (union across rounds, not only this round), each with why (e.g. missing `headRefOid` after fetch)>
 
    ## Diff
    <diff for the files in this round; write "(none — untracked files only)" when the round has no diff blocks>
@@ -79,7 +82,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <full content of each file in this round, labeled by path>
    ```
 
-   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Multi-round:** the scoped set is the review-wide **Changed Files** union (protected — no worktree Read/Grep for those paths); list only this round's files under **Changed Files** and load only those paths in **Diff** / **File Contents** (this round's **review targets**). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
+   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Scoped set (review-wide)** lists every in-scope path (union across rounds); **Changed Files**, **Diff**, and **File Contents** cover only this round's **review targets** (subagents must not worktree **Read**/**Grep** any scoped-set path per **Shared: Restrictions** — the orchestrator still loads **File Contents** per Step 2 and [reference.md](reference.md)). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
 
 5. **Launch the 8 analysis subagents in parallel** — issue 8 `Task` calls in one assistant message so they run concurrently:
 
@@ -132,5 +135,5 @@ Confirm all three before the integration `Task` call (Step 8):
 ## Notes
 
 - **Output language**: match the user's preference (default: 日本語).
-- **Codebase exploration**: analysis subagents may `Read` / `Grep` surrounding code for context beyond the diff.
+- **Codebase exploration**: analysis subagents may `Read` / `Grep` only for paths **outside** the review-wide scoped set (neighbor/caller context), per **Shared: Restrictions** in [agent-prompts.md](agent-prompts.md) — not worktree reads of in-scope paths.
 - **Model choice**: omit the `model` parameter so subagents inherit the parent model; if choosing a faster model instead, use `model: "composer-2.5-fast"` on all `Task` calls consistently.
