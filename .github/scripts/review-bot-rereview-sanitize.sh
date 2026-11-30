@@ -7,7 +7,7 @@ set -euo pipefail
 #   head -c 120
 #   LC_ALL=C tr -cd '[:print:]'
 #   tr '%\r\n:' '____'
-#   sed URL/host/IP redaction needles (curl stderr diagnostics only)
+#   curl_exit_class_* (fixed failure-class tokens; no hostnames)
 
 normalize_http_for_failure() {
   local code=$1
@@ -29,16 +29,18 @@ sanitize_response_prefix() {
   head -c 120 | LC_ALL=C tr -cd '[:print:]' | tr '%\r\n:' '____'
 }
 
-sanitize_curl_stderr() {
-  head -c 120 \
-    | LC_ALL=C tr -cd '[:print:]' \
-    | sed -E \
-      -e 's|https?://[^[:space:]]*|https_REDACTED|g' \
-      -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/REDACTED_IP/g' \
-      -e 's/[Hh]ost:? [^[:space:]]+/host_REDACTED/g' \
-      -e 's/Failed to connect to [^[:space:]]+/Failed to connect to host_REDACTED/g' \
-      -e 's/Could not resolve proxy: [^[:space:]]+/Could not resolve proxy: host_REDACTED/g' \
-    | tr '%\r\n:' '____'
+describe_curl_exit() {
+  local code=$1
+  case "${code}" in
+    6) printf '%s' 'curl_exit_class_dns_resolution' ;;
+    7) printf '%s' 'curl_exit_class_connection' ;;
+    28) printf '%s' 'curl_exit_class_timeout' ;;
+    35) printf '%s' 'curl_exit_class_ssl_connect' ;;
+    51) printf '%s' 'curl_exit_class_ssl_peer_cert' ;;
+    60) printf '%s' 'curl_exit_class_ssl_cert' ;;
+    97) printf '%s' 'curl_exit_class_proxy' ;;
+    *) printf '%s' 'curl_exit_class_other' ;;
+  esac
 }
 
 [ "$(normalize_http_for_failure '')" = 'none' ]
@@ -56,37 +58,20 @@ case "${out2}" in
   *%) echo "sanitize failed: percent present" >&2; exit 1 ;;
 esac
 
-curl_sample=$(
-  printf '%s' 'curl: (6) Could not resolve host: nonexistent.example' | sanitize_curl_stderr
-)
-case "${curl_sample}" in
-  *nonexistent*|*example.com*) echo "sanitize failed: host leaked in resolve sample" >&2; exit 1 ;;
-  *host_REDACTED*) ;;
-  *) echo "sanitize failed: expected host_REDACTED in resolve sample" >&2; exit 1 ;;
-esac
-connect_sample=$(
-  printf '%s' 'curl: (7) Failed to connect to webhook.example.com port 443' | sanitize_curl_stderr
-)
-case "${connect_sample}" in
-  *webhook*|*example.com*) echo "sanitize failed: host leaked in connect sample" >&2; exit 1 ;;
-  *host_REDACTED*) ;;
-  *) echo "sanitize failed: expected host_REDACTED in connect sample" >&2; exit 1 ;;
-esac
-proxy_sample=$(
-  printf '%s' 'curl: (5) Could not resolve proxy: proxy.example' | sanitize_curl_stderr
-)
-case "${proxy_sample}" in
-  *proxy.example*) echo "sanitize failed: host leaked in proxy sample" >&2; exit 1 ;;
-  *host_REDACTED*) ;;
-  *) echo "sanitize failed: expected host_REDACTED in proxy sample" >&2; exit 1 ;;
-esac
-url_sample=$(
-  printf '%s' 'GET https://192.0.2.1/example HTTP/2' | sanitize_curl_stderr
-)
-case "${url_sample}" in
-  *192.0.2*) echo "sanitize failed: IP leaked in URL sample" >&2; exit 1 ;;
-  *https_REDACTED*) ;;
-  *) echo "sanitize failed: expected https_REDACTED in URL sample" >&2; exit 1 ;;
-esac
+[ "$(describe_curl_exit 6)" = 'curl_exit_class_dns_resolution' ]
+[ "$(describe_curl_exit 7)" = 'curl_exit_class_connection' ]
+[ "$(describe_curl_exit 28)" = 'curl_exit_class_timeout' ]
+[ "$(describe_curl_exit 35)" = 'curl_exit_class_ssl_connect' ]
+[ "$(describe_curl_exit 51)" = 'curl_exit_class_ssl_peer_cert' ]
+[ "$(describe_curl_exit 60)" = 'curl_exit_class_ssl_cert' ]
+[ "$(describe_curl_exit 97)" = 'curl_exit_class_proxy' ]
+[ "$(describe_curl_exit 99)" = 'curl_exit_class_other' ]
+
+for code in 6 7 28 35 51 60 97 99; do
+  msg="$(describe_curl_exit "${code}")"
+  case "${msg}" in
+    *.*|*//*|*example*|*REDACTED*) echo "curl class must be a fixed token: ${msg}" >&2; exit 1 ;;
+  esac
+done
 
 echo 'sanitize tests ok'
