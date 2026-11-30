@@ -53,7 +53,8 @@ Summarize each file mechanically as `hunks:<N>, +<A>/-<D>`:
 - `A`: lines starting with `+`, excluding the `+++ b/<path>` header
 - `D`: lines starting with `-`, excluding the `--- a/<path>` header
 - Binary and submodule diffs with no hunks: `hunks:0, +0/-0`
-- Binary paths (`Binary files … differ` with no text hunks): omit **File Contents**; add **Revision coverage**: `<path> — binary (Diff-only)`.
+- Binary paths (`Binary files … differ` with no text hunks): omit **File Contents**; **Revision coverage**: `<path> — binary (Diff-only)`.
+- Submodule / gitlink (mode `160000`): omit **File Contents**; **Revision coverage**: `<path> — submodule/gitlink (Diff-only)`.
 
 ## File contents at review revision
 
@@ -61,7 +62,7 @@ Single source for Step 2 **File Contents** loading ([SKILL.md](SKILL.md) Step 2 
 
 ### Path safety (orchestrator)
 
-Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Assign each path with a safe form (for example `path=$'…'` ANSI-C quoting, or equivalent argv-safe binding); if the path cannot be passed safely, skip **File Contents** and add **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` (or `git show ":$path"` for the index) with the whole `rev:path` or `:$path` token **inside double quotes** — do **not** insert `--` before it (GNU git treats post-`--` tokens as pathspecs, so `git show -- "HEAD:file"` exits 0 with **empty** output). **Empty stdout** from `git show` is not valid **File Contents** — add a **Revision coverage** line for that path. Never splice a raw path literal into the command string.
+Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Store each path in a shell variable (ANSI-C `$'…'` or equivalent); if unsafe to quote, **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` or `git show ":$path"` — no `--` before `rev:path` (pathspec mode returns empty stdout). When `git cat-file -e "$rev:$path"` succeeds, empty `git show` stdout is valid **File Contents** (zero-byte blob). When `cat-file` fails or `git show` fails, **Revision coverage** with a brief reason. Never splice raw path literals into the command string.
 
 ### By review target
 
