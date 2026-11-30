@@ -25,14 +25,14 @@ If this skill is loaded (including auto-invoke) and the request is a small, clea
 
 If the same turn also asks to implement something, and the request is not excluded by WHEN-NOT, grill first and do not implement.
 
-The interview **subject** is the plan, decision, or idea in the user's message. If none is given, ask once via the question tool what to stress-test, then begin the design tree.
+The interview **subject** is the plan, decision, or idea in the user's message. If none is given, ask once what to stress-test via [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** (steps **1–4**), then begin the design tree.
 
 ## Non-negotiables
 
 1. **No action until asked** — do not implement, edit, or otherwise act on the plan until the frontier is empty, the user confirmed shared understanding, **and** they later asked to implement.
-2. **Classify before you ask** — every frontier item is look-up, empirical, or preference (see **Classification**). Only **preference** goes to the question tool.
+2. **Classify before you ask** — every frontier item is look-up, empirical, or preference (see **Classification**). Only **preference** is asked of the user (per **Question delivery**); never ask for look-up or empirical items.
 3. **Design tree** — every decision branches into the decisions that hang off it. A question that depends on another question still open in this logical round belongs to a later round.
-4. **Structured questions first** — deliver every preference-frontier question through the runtime question tool when it exists.
+4. **Structured questions first** — deliver every preference-frontier question through the runtime question tool when it exists; when no structured-question tool is listed, use markdown per [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** step **4**.
 5. **Lookups and parks do not stall the rest** — an in-flight fact lookup or a parked empirical item only blocks questions that depend on it. Ask the rest of the preference frontier now.
 
 ## Classification
@@ -63,18 +63,18 @@ Running **existing** code, tests, or traces to learn the current system is look-
 
 ## Expected output
 
-**Each logical round (in order):**
+**Each logical round (in order):** settled → looked-up/parked → deliver preference → wait for answers (no implement).
 
 1. Short **settled decisions** list (bullets).
 2. **Looked-up facts** this round (one line each) and **parked empirical** items (what to observe later, what it unlocks). Omit a subsection when empty.
-3. Deliver the **preference** frontier via structured-question tool calls when available, otherwise the markdown fallback in **Question delivery** (batched only when the tool caps questions per call).
+3. Deliver the **preference** frontier via [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** (steps **1–4** there; batched only when the tool caps questions per call).
 4. No implementation, edits, prototypes, or other action on the interview subject.
 
 **Session end (preference frontier empty):**
 
 1. Summary of all settled decisions, plus remaining parked empirical items (settle those by observation after the grill, not by asking now).
-2. One confirmation question via the question tool (or markdown fallback) with exactly two choices: shared understanding reached, or holes remain. Do **not** offer implement.
-3. Stop and wait.
+2. Close via [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** + **Session-end response handling**. Do **not** offer implement.
+3. After each session-end reply, do only what the reference defines (complete → stop and wait; holes → continue; unconfirmed → stop and wait).
 
 ## Design tree
 
@@ -88,18 +88,10 @@ Session is done when the preference frontier is empty and the user confirms shar
 
 Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md). Each round: follow **Expected output** above.
 
-## Session end
-
-When the preference frontier is empty, follow **Expected output** → **Session end** (confirmation question only; do **not** offer implement). If holes remain, recompute the frontier and continue. Implement only on a later explicit request.
-
-## Additional resources
-
-- Question tools: [`reference/question-delivery.md`](reference/question-delivery.md)
-
 ## Restrictions
 
 - Do not implement, edit, or prototype the subject of the interview while this skill is running.
 - Do not ask the user for look-up-able facts or empirical / observable forks.
 - Do not recompute the design tree mid-round.
-- Do not add a duplicate Other option.
+- Follow [`reference/question-delivery.md`](reference/question-delivery.md) for free-text, option descriptions, and channel-specific delivery (do not duplicate those rules here).
 - Do not use for small, clear tasks or routine fixes whose direction is already decided. If this skill is already loaded (including auto-invoke) and you judge the subject is that kind of request, state why and exit without starting or continuing the interview.
