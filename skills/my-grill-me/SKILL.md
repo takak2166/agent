@@ -67,14 +67,14 @@ Running **existing** code, tests, or traces to learn the current system is look-
 
 1. Short **settled decisions** list (bullets).
 2. **Looked-up facts** this round (one line each) and **parked empirical** items (what to observe later, what it unlocks). Omit a subsection when empty.
-3. Deliver the **preference** frontier via structured-question tool calls when available, otherwise the markdown fallback in **Question delivery** (batched only when the tool caps questions per call).
+3. Deliver the **preference** frontier via structured-question tool calls when available, otherwise follow **Markdown fallback** in [`reference/question-delivery.md`](reference/question-delivery.md) (batched only when the tool caps questions per call).
 4. No implementation, edits, prototypes, or other action on the interview subject.
 
 **Session end (preference frontier empty):**
 
 1. Summary of all settled decisions, plus remaining parked empirical items (settle those by observation after the grill, not by asking now).
-2. One confirmation question delivered per **Session end confirmation** in [`reference/question-delivery.md`](reference/question-delivery.md). Do **not** offer implement.
-3. Stop and wait.
+2. Session-end confirmation and response handling per [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** and **Session-end response handling**. Do **not** offer implement.
+3. Stop and wait when the reference defines session complete; otherwise continue per **Design tree**.
 
 ## Design tree
 
@@ -87,10 +87,6 @@ Session is done when the preference frontier is empty and the user confirms shar
 ## Question delivery
 
 Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md). Each round: follow **Expected output** above.
-
-## Session end
-
-When the preference frontier is empty, follow **Expected output** → **Session end**. Apply [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** (including **Session-end free-text classifier** and **After session-end answers**). Do **not** offer implement. Implement only on a later explicit request.
 
 ## Restrictions
 

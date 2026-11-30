@@ -4,7 +4,7 @@ Preference order (use the **first** channel whose tool is available in the host'
 
 1. Cursor `AskQuestion` when that tool exists
 2. `AskUserQuestion` when that tool exists
-3. A question/options tool whose **input schema exposes `allowCustom` as a boolean** on the options payload — match the Grok Bot question widget **by that tool name when present**, otherwise by that schema field (not by informal label shape alone)
+3. A **question/options** tool whose schema includes an `options` array (or equivalent) **and** exposes `allowCustom` as a boolean — match the Grok Bot question widget **by that tool name when present**, otherwise the first schema match. If more than one tool qualifies or the match is ambiguous, **skip** step 3 and use step 4.
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
 If step 3 does not match any listed tool, **skip** it and continue to step 4.
@@ -58,24 +58,36 @@ When **Expected output** calls for the closing confirmation question:
 
 When the frontier is empty and the user did **not** pick a substantive structured option, classify the open-ended reply **in order** (first match wins; case-insensitive on trimmed text):
 
-1. **EMPTY** — whitespace-only or no reply after the confirmation was delivered.
-2. **AFFIRM** — explicit closure without naming new blocking gaps, e.g. states shared understanding / alignment / agreement / "no further questions" / equivalent in the conversation language, and does **not** enumerate new unresolved decisions.
-3. **GAPS** — names remaining holes, disagreements, open questions, or lists concrete items still to settle (including "almost" plus a but/however clause with substantive gaps).
+1. **EMPTY** — whitespace-only, no reply, or form dismissed with no text.
+2. **GAPS** — names remaining holes, disagreements, open questions, or lists items still to settle; **including** assent followed by blocking gaps (e.g. "yes, but …", "aligned except …").
+3. **AFFIRM** — explicit shared-understanding closure with **no** GAPS signals above.
 4. **AMBIGUOUS** — none of the above.
 
-### After session-end answers (frontier empty)
+| Example reply (EN) | Class |
+|--------------------|-------|
+| "Looks good, we're aligned." | AFFIRM |
+| "Shared understanding reached." | AFFIRM |
+| "Mostly yes, but auth flow is still unclear." | GAPS |
+| "Yes — however we never decided the rollout order." | GAPS |
+| "Hmm" / "not sure" | AMBIGUOUS |
+| *(empty)* | EMPTY |
 
-| Class or input | Next step |
-|----------------|-----------|
-| Structured **shared understanding reached** | Session complete — stop and wait (do not implement until asked later). |
-| Structured **holes remain** | Recompute the preference frontier from the answer; continue the interview (see **Design tree** in `SKILL.md`). |
-| Free-text class **AFFIRM** | Same as structured shared understanding reached. |
-| Free-text class **GAPS** | Same as structured holes remain. |
-| Free-text class **AMBIGUOUS** | Deliver **one** repeat of the session-end confirmation (same two substantive options + free-text). Re-run the classifier on the second reply; if still **AMBIGUOUS** or **EMPTY**, **stop and wait** without marking shared understanding (session not confirmed). |
-| Free-text class **EMPTY** (first reply only) | Deliver **one** repeat of the session-end confirmation; on second **EMPTY**, **stop and wait** without marking shared understanding. |
-| No selection and no text (form dismissed) | Same as **EMPTY**. |
+### Session-end response handling (frontier empty)
 
-Never silently mark the session confirmed on open-ended input without **AFFIRM** or a structured shared-understanding choice.
+Track `confirmation_round` starting at **1** each time you deliver the session-end confirmation.
+
+For **each** user response (structured choice or open-ended), in order:
+
+1. Structured **shared understanding reached** → session complete; **stop and wait** (do not implement until asked later).
+2. Structured **holes remain** → recompute the preference frontier; **continue** the interview.
+3. Else run the **classifier** on open-ended text:
+   - **AFFIRM** → same as step 1 (session complete; stop and wait).
+   - **GAPS** → same as step 2 (recompute frontier; continue).
+   - **EMPTY** or **AMBIGUOUS** → if `confirmation_round` is **1**, set it to **2**, deliver **one** repeat of the session-end confirmation (same substantive options + free-text), then process the next response from step 1; if `confirmation_round` is already **2**, **stop and wait** without marking shared understanding (session not confirmed).
+
+Every classifier outcome on every round (including repeat) maps to a defined next step above; there is no third confirmation attempt.
+
+Never mark the session confirmed without step 1 (structured or **AFFIRM** class).
 
 ## Cursor `AskQuestion`
 
