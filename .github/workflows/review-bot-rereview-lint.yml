@@ -78,9 +78,38 @@ jobs:
           set -euo pipefail
           CANON=.github/scripts/review-bot-rereview-sanitize.sh
           WF=.github/workflows/review-bot-rereview.yml
-          for needle in "LC_ALL=C tr -cd '[:print:]'" "tr '%\\r\\n:' '____'"; do
+          for needle in \
+            "curl_exit_class_dns_resolution" \
+            "curl_exit_class_connection" \
+            "curl_exit_class_timeout" \
+            "curl_exit_class_ssl_connect" \
+            "curl_exit_class_ssl_peer_cert" \
+            "curl_exit_class_ssl_cert" \
+            "curl_exit_class_proxy" \
+            "curl_exit_class_other"; do
             grep -Fq "${needle}" "${CANON}"
             grep -Fq "${needle}" "${WF}"
           done
+          grep -Fq '2>/dev/null' "${WF}"
+          grep -Fq 'trap cleanup_dispatch_temp EXIT' "${WF}"
+          python3 <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          wf = pathlib.Path(".github/workflows/review-bot-rereview.yml").read_text()
+          if "CURL_STDERR" in wf:
+              print("workflow must not capture curl stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if "sanitize_curl_stderr" in wf or "curl diagnostic (stderr only" in wf:
+              print("workflow must not print raw curl stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if not re.search(r'2>/dev/null', wf):
+              print("curl must discard stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if re.search(r'(echo|printf).*\$\{WEBHOOK_(URL|SECRET)\}', wf):
+              print("workflow must not print webhook URL or secret", file=sys.stderr)
+              raise SystemExit(1)
+          PY
       - name: Verify dispatch log sanitization helpers
         run: bash .github/scripts/review-bot-rereview-sanitize.sh

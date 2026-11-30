@@ -98,8 +98,13 @@ jobs:
           PAYLOAD="${{ steps.payload.outputs.path }}"
           SIG_HEX="${{ steps.hmac.outputs.digest }}"
           RESPONSE="${RUNNER_TEMP}/curl-response.bin"
-          CURL_STDERR="${RUNNER_TEMP}/curl-stderr.bin"
-          : > "${CURL_STDERR}"
+          LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
+          REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
+
+          cleanup_dispatch_temp() {
+            rm -f "${RESPONSE}"
+          }
+          trap cleanup_dispatch_temp EXIT
 
           set +e
           HTTP_CODE="$(
@@ -111,11 +116,10 @@ jobs:
               -H 'Content-Type: application/json' \
               -H "X-Hub-Signature-256: sha256=${SIG_HEX}" \
               --data-binary @"${PAYLOAD}" \
-              2>>"${CURL_STDERR}"
+              2>/dev/null
           )"
           CURL_EXIT=$?
           set -e
-          rm -f "${CURL_STDERR}"
 
           case "${HTTP_CODE}" in
             ''|*[!0-9]*) HTTP_SAFE_FAIL=none; HTTP_SAFE_OK=unknown ;;
@@ -123,18 +127,19 @@ jobs:
           esac
 
           if [ "${CURL_EXIT}" -ne 0 ]; then
-            if [ -f "${RESPONSE}" ] && [ -s "${RESPONSE}" ]; then
-              printf 'review-bot-rereview response prefix (stderr only): ' >&2
-              head -c 120 "${RESPONSE}" \
-                | LC_ALL=C tr -cd '[:print:]' \
-                | tr '%\r\n:' '____' \
-                >&2 || true
-              printf '\n' >&2
-            fi
-            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE_FAIL}"
+            case "${CURL_EXIT}" in
+              6) CURL_CLASS=curl_exit_class_dns_resolution ;;
+              7) CURL_CLASS=curl_exit_class_connection ;;
+              28) CURL_CLASS=curl_exit_class_timeout ;;
+              35) CURL_CLASS=curl_exit_class_ssl_connect ;;
+              51) CURL_CLASS=curl_exit_class_ssl_peer_cert ;;
+              60) CURL_CLASS=curl_exit_class_ssl_cert ;;
+              97) CURL_CLASS=curl_exit_class_proxy ;;
+              *) CURL_CLASS=curl_exit_class_other ;;
+            esac
+            printf 'review-bot-rereview curl failure class: %s\n' "${CURL_CLASS}" >&2
+            echo "::error title=review-bot-rereview dispatch failed::curl_exit=${CURL_EXIT} http=${HTTP_SAFE_FAIL} delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE}"
             exit "${CURL_EXIT}"
           fi
 
-          LABEL_SAFE="$(printf '%s' "${EVENT_LABEL_NAME}" | tr -cd '[:alnum:]:_-')"
-          REPO_SAFE="$(printf '%s' "${REPOSITORY}" | tr -cd '[:alnum:]/_-')"
           echo "::notice title=review-bot-rereview dispatch::delivery_id=${RUN_ID}-${RUN_ATTEMPT} repo=${REPO_SAFE} pr=${EVENT_PULL_REQUEST_NUMBER} label=${LABEL_SAFE} http=${HTTP_SAFE_OK}"
