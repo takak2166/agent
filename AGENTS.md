@@ -20,7 +20,7 @@ apm install takak2166/agent/skills/draft-pr
 # User-wide install
 apm install -g takak2166/agent
 
-# Docs: README.md — layout and consumer install; skill list in apm.yml.example
+# Docs: skills/install-takak2166-agent/SKILL.md — consumer install; skill list in apm.yml.example
 ```
 
 ---
