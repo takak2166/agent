@@ -85,7 +85,9 @@ jobs:
             "tr '%\\r\\n:' '____'" \
             "https_REDACTED" \
             "host_REDACTED" \
-            "REDACTED_IP"; do
+            "REDACTED_IP" \
+            "Failed to connect to [^[:space:]]+" \
+            "Could not resolve proxy: [^[:space:]]+"; do
             grep -Fq "${needle}" "${CANON}"
             grep -Fq "${needle}" "${WF}"
           done

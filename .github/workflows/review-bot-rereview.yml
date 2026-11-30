@@ -137,6 +137,8 @@ jobs:
                   -e 's|https?://[^[:space:]]*|https_REDACTED|g' \
                   -e 's/\b([0-9]{1,3}\.){3}[0-9]{1,3}\b/REDACTED_IP/g' \
                   -e 's/[Hh]ost:? [^[:space:]]+/host_REDACTED/g' \
+                  -e 's/Failed to connect to [^[:space:]]+/Failed to connect to host_REDACTED/g' \
+                  -e 's/Could not resolve proxy: [^[:space:]]+/Could not resolve proxy: host_REDACTED/g' \
                 | tr '%\r\n:' '____' \
                 >&2 || true
               printf '\n' >&2
