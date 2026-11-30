@@ -73,8 +73,8 @@ Running **existing** code, tests, or traces to learn the current system is look-
 **Session end (preference frontier empty):**
 
 1. Summary of all settled decisions, plus remaining parked empirical items (settle those by observation after the grill, not by asking now).
-2. Session-end confirmation and response handling per [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** and **Session-end response handling**. Do **not** offer implement.
-3. Stop and wait when the reference defines session complete; otherwise continue per **Design tree**.
+2. Close via [`reference/question-delivery.md`](reference/question-delivery.md) → **Session end confirmation** + **Session-end response handling**. Do **not** offer implement.
+3. After each session-end reply, do only what the reference defines (complete → stop and wait; holes → continue; unconfirmed → stop and wait).
 
 ## Design tree
 

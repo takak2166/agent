@@ -52,7 +52,7 @@ When **Expected output** calls for the closing confirmation question:
 
 - Present **exactly two substantive** structured options: (1) shared design understanding reached, (2) holes remain. Do **not** offer implement as a structured option.
 - Free-text is **always** required on the active channel (per **Free-text / Other**). Open-ended input is **not** a third substantive option.
-- On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options.
+- On markdown fallback, list the two substantive options with letters **A** and **B**, then **Other / free text**; only A and B count toward the two substantive options. Treat **A** / **B** (or matching label text) as structured picks in **Session-end response handling**.
 
 ### Session-end free-text classifier (deterministic)
 
@@ -74,20 +74,17 @@ When the frontier is empty and the user did **not** pick a substantive structure
 
 ### Session-end response handling (frontier empty)
 
-Track `confirmation_round` starting at **1** each time you deliver the session-end confirmation.
+**confirmation_attempt** is **1** or **2** within one confirmation **sequence**. Set attempt **1** when you open a new sequence (first session-end confirmation after the frontier went empty, or after an **unconfirmed** stop-and-wait when the user resumes the grill). Delivering the one **repeat** does **not** reset attempt to 1 — it advances 1 → **2**.
 
-For **each** user response (structured choice or open-ended), in order:
+For each response to session-end confirmation:
 
-1. Structured **shared understanding reached** → session complete; **stop and wait** (do not implement until asked later).
-2. Structured **holes remain** → recompute the preference frontier; **continue** the interview.
-3. Else run the **classifier** on open-ended text:
-   - **AFFIRM** → same as step 1 (session complete; stop and wait).
-   - **GAPS** → same as step 2 (recompute frontier; continue).
-   - **EMPTY** or **AMBIGUOUS** → if `confirmation_round` is **1**, set it to **2**, deliver **one** repeat of the session-end confirmation (same substantive options + free-text), then process the next response from step 1; if `confirmation_round` is already **2**, **stop and wait** without marking shared understanding (session not confirmed).
+1. **Shared understanding** — host structured “shared understanding reached”, markdown **A**, or open-ended class **AFFIRM** → session complete; **stop and wait** (do not implement until asked later).
+2. **Holes remain** — host structured “holes remain”, markdown **B**, or class **GAPS** → recompute frontier; **continue**.
+3. Else classify open-ended text (after mapping markdown picks above): **EMPTY** or **AMBIGUOUS** → if attempt **1**, set attempt **2**, deliver **one** repeat (same options + free-text), then handle the next response from step 1; if attempt **2**, **stop and wait** unconfirmed.
 
-Every classifier outcome on every round (including repeat) maps to a defined next step above; there is no third confirmation attempt.
+Markdown: **A** or label-matching option A → step 1; **B** or label-matching option B → step 2; otherwise classifier.
 
-Never mark the session confirmed without step 1 (structured or **AFFIRM** class).
+Never mark confirmed except step 1 outcomes. At most one repeat per sequence.
 
 ## Cursor `AskQuestion`
 
@@ -102,14 +99,14 @@ Never mark the session confirmed without step 1 (structured or **AFFIRM** class)
 
 - 1–4 questions per call, 2–4 **substantive** options each. `header` ≤ 12 characters.
 - Each option needs `label` + `description` (one line: outcome + pros/cons). Recommended tag on `label` only.
-- When more than four substantive candidates exist for one question, include the **four strongest** in this call; deliver the rest in **another `AskUserQuestion` call in the same logical round** (same `header` when possible). Do **not** send leftover discrete candidates through host Other.
+- Prefer one call per preference question. When a question has more than four substantive candidates, send the **four strongest** now and leftover candidates in **another call in the same logical round** only when the tool cap forces it — reuse the same stable question `id`; **the later answer for that id supersedes** any earlier one. Do **not** send leftover discrete candidates through host Other.
 - Not available in subagents — ask from the parent agent only.
 - Same logical round: issue another call for leftover frontier questions after the previous call returns.
 - Do not add a duplicate free-text option; host Other is open-ended only.
 
 ## Grok Bot question widget
 
-Apply **only** when step 3 matched (tool name **or** schema exposes `allowCustom: true` on the options object).
+Apply **only** when preference-order **step 3** matched that tool (`options` array **and** `allowCustom: true`, same gate as step 3).
 
 - Set `allowCustom: true` on every question.
 - Map fields per schema: use `value` (or stable `id`) for the answer key, short `label` for display, and `description` for outcome + pros/cons when the tool separates them. Do **not** rely on `label — description` as the returned value when the host returns the full label string.
@@ -120,12 +117,13 @@ Apply **only** when step 3 matched (tool name **or** schema exposes `allowCustom
 
 Use only when none of the structured-question tools above are available in the host's tool list:
 
+Add **C**, **D**, … lines when the decision needs more than two substantive structured options (at least two structured lines total).
+
 ```
 ❓ **Q1** - **<title>**: <body>
 
 - **A** — <short label> — <what happens if chosen; pros/cons>
 - **B** — <short label> — <what happens if chosen; pros/cons>
-(... one line per additional substantive option: **C**, **D**, … as needed — at least two structured lines total ...)
 - **Other / free text** — Answer in chat with your own wording instead of picking a listed option above.
 
 ➡️ <recommended answer — locale per **Option descriptions**; name the letter of the recommended structured option>
