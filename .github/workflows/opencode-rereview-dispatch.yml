@@ -6,15 +6,16 @@ on:
 
 permissions: {}
 
+# Serialization: the called reusable workflow runs dispatches one at a time.
+
 jobs:
   dispatch:
     # Skipped without failing the workflow when label or sender does not match (callee enforces the same gates).
-    # Re-review dispatch serialization is handled by the reusable workflow concurrency (repo×PR×bot), not here.
     if: >-
       github.event.label.name == 'opencode:re-review' &&
       github.event.sender.login == 'takak2166'
     permissions: {}
-    uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@24cec07b8db3d406fef16902b8bed76a04ff2882
+    uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@285e5d4704b181a5bdaa76c6cec8696b8fbcbab7
     with:
       bot: opencode
     secrets:
