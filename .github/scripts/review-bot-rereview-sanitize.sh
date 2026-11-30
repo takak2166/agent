@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# Canonical dispatch log sanitization (no network). CI runs this file and checks
+# review-bot-rereview.yml contains the same tr pipeline (see lint workflow).
+set -euo pipefail
+
+# workflow parity markers (subset strings — lint asserts these appear in the workflow):
+#   LC_ALL=C tr -cd '[:print:]'
+#   tr '%\r\n:' '____'
+
+normalize_http_for_failure() {
+  local code=$1
+  case "${code}" in
+    ''|*[!0-9]*) printf '%s' 'none' ;;
+    *) printf '%s' "${code}" ;;
+  esac
+}
+
+normalize_http_for_success() {
+  local code=$1
+  case "${code}" in
+    ''|*[!0-9]*) printf '%s' 'unknown' ;;
+    *) printf '%s' "${code}" ;;
+  esac
+}
+
+sanitize_response_prefix() {
+  head -c 120 | LC_ALL=C tr -cd '[:print:]' | tr '%\r\n:' '____'
+}
+
+[ "$(normalize_http_for_failure '')" = 'none' ]
+[ "$(normalize_http_for_failure 'abc')" = 'none' ]
+[ "$(normalize_http_for_failure '404')" = '404' ]
+[ "$(normalize_http_for_success '000')" = '000' ]
+[ "$(normalize_http_for_success '5xx')" = 'unknown' ]
+
+out=$(printf 'line1::error\n' | sanitize_response_prefix)
+case "${out}" in
+  *::*) echo "sanitize failed: colon not replaced" >&2; exit 1 ;;
+esac
+out2=$(printf 'pct%%\r\n' | sanitize_response_prefix)
+case "${out2}" in
+  *%) echo "sanitize failed: percent present" >&2; exit 1 ;;
+esac
+
+echo 'sanitize tests ok'
