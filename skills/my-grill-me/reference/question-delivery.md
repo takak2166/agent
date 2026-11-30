@@ -3,7 +3,7 @@
 Preference order (use the **first** channel whose tool is available in the host's tool list):
 
 1. Cursor `AskQuestion` when that tool exists
-2. `AskUserQuestion` when that tool exists (Claude Code, OpenCode, …)
+2. `AskUserQuestion` when that tool exists
 3. A host question/options tool that supports `allowCustom: true` — match the Grok Bot question widget **by that tool name when present**, otherwise by capability: the tool schema or documented contract accepts an options payload with `allowCustom: true`
 4. Markdown fallback in **this file** (see **Markdown fallback** below)
 
@@ -77,7 +77,7 @@ Never silently end the grill on session-end free-text without mapping to shared 
 - Put the recommended tag on the first option's label (before the ` — ` description suffix).
 - Do not add a duplicate free-text option; the host provides one.
 
-## `AskUserQuestion` (Claude Code, OpenCode, …)
+## `AskUserQuestion`
 
 - 1–4 questions per call, 2–4 options each. `header` ≤ 12 characters.
 - Each option needs `label` + `description` (one line: outcome if chosen + pros/cons). Put the recommended tag on the first option's `label` only (per **Option descriptions**); do **not** duplicate it in `description`.
