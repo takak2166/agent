@@ -25,14 +25,14 @@ If this skill is loaded (including auto-invoke) and the request is a small, clea
 
 If the same turn also asks to implement something, and the request is not excluded by WHEN-NOT, grill first and do not implement.
 
-The interview **subject** is the plan, decision, or idea in the user's message. If none is given, ask once via the question tool what to stress-test, then begin the design tree.
+The interview **subject** is the plan, decision, or idea in the user's message. If none is given, ask once what to stress-test via [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** (steps **1–4**), then begin the design tree.
 
 ## Non-negotiables
 
 1. **No action until asked** — do not implement, edit, or otherwise act on the plan until the frontier is empty, the user confirmed shared understanding, **and** they later asked to implement.
-2. **Classify before you ask** — every frontier item is look-up, empirical, or preference (see **Classification**). Only **preference** goes to the question tool.
+2. **Classify before you ask** — every frontier item is look-up, empirical, or preference (see **Classification**). Only **preference** is asked of the user (per **Question delivery**); never ask for look-up or empirical items.
 3. **Design tree** — every decision branches into the decisions that hang off it. A question that depends on another question still open in this logical round belongs to a later round.
-4. **Structured questions first** — deliver every preference-frontier question through the runtime question tool when it exists.
+4. **Structured questions first** — deliver every preference-frontier question through the runtime question tool when it exists; when no structured-question tool is listed, use markdown per [`reference/question-delivery.md`](reference/question-delivery.md) → **Preference order** step **4**.
 5. **Lookups and parks do not stall the rest** — an in-flight fact lookup or a parked empirical item only blocks questions that depend on it. Ask the rest of the preference frontier now.
 
 ## Classification
