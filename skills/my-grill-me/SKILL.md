@@ -73,7 +73,7 @@ Running **existing** code, tests, or traces to learn the current system is look-
 **Session end (preference frontier empty):**
 
 1. Summary of all settled decisions, plus remaining parked empirical items (settle those by observation after the grill, not by asking now).
-2. One confirmation question via the question tool (or markdown fallback) with exactly two choices: shared understanding reached, or holes remain. Do **not** offer implement.
+2. One confirmation question via the question tool (or markdown fallback) with exactly **two substantive** structured choices: shared understanding reached, or holes remain. Free-text on the active channel is always available per **Question delivery** (host free-text field, `allowCustom`, or markdown **Other / free text**); it is not a third substantive choice. Do **not** offer implement.
 3. Stop and wait.
 
 ## Design tree
@@ -86,7 +86,7 @@ Session is done when the preference frontier is empty and the user confirms shar
 
 ## Question delivery
 
-Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md). Use one recommended-tag locale per round — the conversation language (`(推奨)` / `(Recommended)`); do not mix locales in labels or ➡️ lines. Each round: follow **Expected output** above.
+Deliver preference-frontier questions per [`reference/question-delivery.md`](reference/question-delivery.md) (channel order, free-text, option descriptions, session-end confirmation, markdown template). Use one recommended-tag locale per round — the conversation language. Each round: follow **Expected output** above.
 
 ## Session end
 
@@ -101,5 +101,5 @@ When the preference frontier is empty, follow **Expected output** → **Session 
 - Do not implement, edit, or prototype the subject of the interview while this skill is running.
 - Do not ask the user for look-up-able facts or empirical / observable forks.
 - Do not recompute the design tree mid-round.
-- Do not add an explicit free-text / Other choice when the question tool already provides one (Cursor `AskQuestion`, Claude `AskUserQuestion`). When using the Grok Bot question widget, set `allowCustom: true`. The markdown fallback must always include a free-text choice (see **Question delivery**).
+- Follow [`reference/question-delivery.md`](reference/question-delivery.md) for free-text, option descriptions, and channel-specific delivery (do not duplicate those rules here).
 - Do not use for small, clear tasks or routine fixes whose direction is already decided. If this skill is already loaded (including auto-invoke) and you judge the subject is that kind of request, state why and exit without starting or continuing the interview.
