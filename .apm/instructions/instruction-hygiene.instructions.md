@@ -24,4 +24,5 @@ When a recurring mistake or correction emerges:
   2. **Linter / CI checks**: fail on banned APIs or prohibited patterns
   3. **Canonical helper**: provide a single shared implementation
   4. **Runtime assertion**: validate at system boundaries
+- Once a rule is fully enforced by one of the mechanisms above, delete the prose instruction that says the same thing; for safety prohibitions and approval gates, get the explicit human approval required above before removing their prose.
 - Only keep instructions purely as text when automated evaluation is impossible (e.g. design judgment, subjective quality). In those cases, provide a clear negative example.
