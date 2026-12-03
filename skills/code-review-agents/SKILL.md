@@ -24,7 +24,7 @@ Subagents carry their own constraints: copy **Shared: Restrictions** from [agent
 
 Confirm all four before the eight parallel analysis `Task` calls (Step 8 integration uses the same **Shared: Restrictions** rule separately):
 
-- [ ] Code Context block for the current round is complete — Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** (structure only) and/or **Revision coverage** (omitted File Contents) only when Step 2 requires them (Step 4)
+- [ ] Code Context block for the current round is complete — **Scoped set (review-wide)** + Changed Files + Stated Intent + Diff + File Contents; add **Project Notes** (structure only) and/or **Revision coverage** (omitted File Contents) only when Step 2 requires them (Step 4)
 - [ ] [agent-prompts.md](agent-prompts.md) read (Step 3)
 - [ ] Launch plan ready: all 8 analysis `Task` calls will go in one assistant message (Step 5)
 - [ ] Each of the 8 analysis `Task` prompts starts with **Shared: Restrictions** from [agent-prompts.md](agent-prompts.md)
@@ -51,7 +51,7 @@ Confirm all three before the integration `Task` call (Step 8):
 
 ## Steps
 
-1. **Determine the review target** — resolve whether the argument is a PR number, a base branch, or omitted (no-argument flow) using the Usage table and [reference.md](reference.md) **Target resolution**. **Before** `gh pr diff`, for a bare integer run `git branch --list <arg>` per **PR number vs branch name**. When that command lists a matching local branch, **stop and ask** whether the integer is a PR number or that branch name — **do not** call `gh pr view` or `gh pr diff` for that integer until the user answers. A skipped, failed, or unavailable user prompt is **not** permission to assume a PR number. For a base-branch argument, run `git diff <branch>...HEAD` directly; if that command fails, follow **Missing base branch** (do not treat the failure as **Empty diff**). Then collect the changed files with a one-line summary each (`hunks:<N>, +<A>/-<D>`). In the **no-argument flow**, run `git diff --staged` first, run `git diff HEAD` only when staged output is empty, then run `git status --porcelain` — never run porcelain before the staged/HEAD diff sequence. Union porcelain **untracked** paths into the changed-files scope per [reference.md](reference.md) **Untracked files** even when the chosen staged or HEAD diff is non-empty. Run only the commands named in the table and in **Restrictions**: use `git status --porcelain` for working-tree state, not bare `git status` or `git diff --stat`. Compute each `hunks:<N>, +<A>/-<D>` summary by reading the diff text — never pipe it through `awk`, `grep`, `wc`, or similar. When staged/HEAD diffs are empty **and** porcelain shows no untracked paths to include per **Untracked files**, tell the user there is nothing to review and stop — never launch subagents with zero files in scope. When diffs are empty but porcelain lists untracked paths, include those files (not an empty-diff stop). For empty-diff reporting or unavailable `gh`, follow [reference.md](reference.md) **Target resolution**.
+1. **Determine the review target** — resolve PR vs branch vs no-argument scope per [reference.md](reference.md) **Target resolution** (ambiguity stop-and-ask, missing base, empty diff, unavailable `gh`). In the **no-argument flow**, run `git diff --staged`, then `git diff HEAD` only when staged is empty, then `git status --porcelain` (never porcelain before that sequence). Union **untracked** paths from porcelain into scope whenever listed — including when staged or HEAD diff is non-empty ([reference.md](reference.md) **Untracked files**). Summarize each scoped file as `hunks:<N>, +<A>/-<D>` by reading diff text (no `awk`/`grep`/`wc`). Stop when resolution says there is nothing to review; never launch subagents with zero scoped files.
 
 2. **Gather full context** — load **File Contents** at the same revision as **Diff** per [reference.md](reference.md) **File contents at review revision** (path variables, quoting, fetch/retry, deleted paths, **Revision coverage**). Never fall back to worktree `Read` for in-scope paths when the diff revision is a commit, index, or PR tip. Detect language(s) from extensions and optionally `Glob` for structure. Fetch **stated intent** per **Stated intent** in the same file. Split large diffs into rounds per **Context budget and rounds**.
 
@@ -60,8 +60,11 @@ Confirm all three before the integration `Task` call (Step 8):
 4. **Build the shared Code Context block** — assemble this text once per round and embed it in every analysis prompt:
 
    ```
+   ## Scoped set (review-wide)
+   <every path in scope for this review, one path per line — identical in every round; required so analysis subagents know the full union per **Shared: Restrictions** even when **Changed Files** lists only this round>
+
    ## Changed Files
-   <changed files, one line of summary each>
+   <this round's files only — one line of summary each>
 
    ## Stated Intent
    <PR title and body; linked issue title/body when available — see reference.md **Stated intent**. For non-PR targets, use the non-PR fallback text from **Branch or working-tree targets** in that section.>
@@ -70,7 +73,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <optional — omit when Step 2 found no structure facts: e.g. "no test directory exists"; do not use this heading for omitted File Contents>
 
    ## Revision coverage
-   <optional — omit when every scoped file has File Contents: paths omitted, why (e.g. missing `headRefOid` after fetch), and "Diff-only for these paths">
+   <optional — omit when every path in **Scoped set (review-wide)** has File Contents; otherwise list all Diff-only paths for the review (union across rounds, not only this round), each with why (e.g. missing `headRefOid` after fetch)>
 
    ## Diff
    <diff for the files in this round; write "(none — untracked files only)" when the round has no diff blocks>
@@ -79,7 +82,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <full content of each file in this round, labeled by path>
    ```
 
-   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Multi-round:** the scoped set is the review-wide **Changed Files** union (protected — no worktree Read/Grep for those paths); list only this round's files under **Changed Files** and load only those paths in **Diff** / **File Contents** (this round's **review targets**). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
+   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Scoped set (review-wide)** lists every in-scope path (union across rounds); **Changed Files**, **Diff**, and **File Contents** cover only this round's **review targets** (subagents must not worktree **Read**/**Grep** any scoped-set path per **Shared: Restrictions** — the orchestrator still loads **File Contents** per Step 2 and [reference.md](reference.md)). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
 
 5. **Launch the 8 analysis subagents in parallel** — issue 8 `Task` calls in one assistant message so they run concurrently:
 
@@ -132,5 +135,5 @@ Confirm all three before the integration `Task` call (Step 8):
 ## Notes
 
 - **Output language**: match the user's preference (default: 日本語).
-- **Codebase exploration**: analysis subagents may `Read` / `Grep` surrounding code for context beyond the diff.
+- **Codebase exploration**: analysis subagents may `Read` / `Grep` only for paths **outside** the review-wide scoped set (neighbor/caller context), per **Shared: Restrictions** in [agent-prompts.md](agent-prompts.md) — not worktree reads of in-scope paths.
 - **Model choice**: omit the `model` parameter so subagents inherit the parent model; if choosing a faster model instead, use `model: "composer-2.5-fast"` on all `Task` calls consistently.
