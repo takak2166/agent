@@ -1,0 +1,31 @@
+name: skill-lint
+
+on:
+  pull_request:
+    paths:
+      - 'skills/**'
+      - '.github/scripts/lint-skills.py'
+      - '.github/scripts/test_lint_skills.py'
+      - '.github/workflows/skill-lint.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**'
+      - '.github/scripts/lint-skills.py'
+      - '.github/scripts/test_lint_skills.py'
+      - '.github/workflows/skill-lint.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Unit tests
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+      - name: Lint skills
+        run: python3 .github/scripts/lint-skills.py
