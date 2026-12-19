@@ -62,7 +62,7 @@ Single source for Step 2 **File Contents** loading ([SKILL.md](SKILL.md) Step 2 
 
 ### Path safety (orchestrator)
 
-Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Store each path in a shell variable (ANSI-C `$'…'` or equivalent); if unsafe to quote, **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` or `git show ":$path"` — no `--` before `rev:path` (pathspec mode returns empty stdout). When `git cat-file -e "$rev:$path"` succeeds, empty `git show` stdout is valid **File Contents** (zero-byte blob). When `cat-file` fails or `git show` fails, **Revision coverage** with a brief reason. Never splice raw path literals into the command string.
+Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Bind each path to a shell variable with ANSI-C quoting, `file_path=$'<path>'`: inside `$'…'`, write each backslash as `\\` and each single quote as `\'`; spaces and other printable characters need no escaping. A path is **unsafe to quote** when it contains a newline, tab, or other control character, or is not valid UTF-8 — do not bind it; add **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` or `git show ":$path"` — no `--` before `rev:path` (pathspec mode returns empty stdout). When `git cat-file -e "$rev:$path"` succeeds, empty `git show` stdout is valid **File Contents** (zero-byte blob). When `cat-file` fails or `git show` fails, **Revision coverage** with a brief reason. Never splice raw path literals into the command string.
 
 ### By review target
 
@@ -75,7 +75,7 @@ Paths from diff metadata may contain spaces, quotes, or shell metacharacters. St
 
 Before loading File Contents for a PR:
 
-- When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths` (union across rounds).
+- When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths`. List each affected path in its own round's **Revision coverage**, and the full set in Step 7 **Change Scope**.
 - When `headRefOid` looks valid but `git cat-file -e "$headRefOid^{commit}"` fails, run **Fetch, retry** once (only after validation above — do not `git fetch` an invalid or empty OID); if the commit is still missing, **Revision coverage** for those paths: `headRefOid object missing after fetch — Diff-only`.
 - When `git show "$headRefOid:$path"` fails for a path that is not a deletion (after fetch/retry), add a per-path **Revision coverage** line with a brief reason; never substitute worktree `Read`.
 

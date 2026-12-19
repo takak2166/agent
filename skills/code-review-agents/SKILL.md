@@ -73,7 +73,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <optional — omit when Step 2 found no structure facts: e.g. "no test directory exists"; do not use this heading for omitted File Contents>
 
    ## Revision coverage
-   <optional — omit when every path in **Scoped set (review-wide)** has File Contents; otherwise list all Diff-only paths for the review (union across rounds, not only this round), each with why (e.g. missing `headRefOid` after fetch)>
+   <optional — omit when every path in this round's **Changed Files** has File Contents; otherwise list only this round's Diff-only paths, each with why (e.g. missing `headRefOid` after fetch). The review-wide union across rounds goes in Step 7 **Change Scope**, not here>
 
    ## Diff
    <diff for the files in this round; write "(none — untracked files only)" when the round has no diff blocks>
@@ -82,7 +82,7 @@ Confirm all three before the integration `Task` call (Step 8):
    <full content of each file in this round, labeled by path>
    ```
 
-   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Scoped set (review-wide)** lists every in-scope path (union across rounds); **Changed Files**, **Diff**, and **File Contents** cover only this round's **review targets** (subagents must not worktree **Read**/**Grep** any scoped-set path per **Shared: Restrictions** — the orchestrator still loads **File Contents** per Step 2 and [reference.md](reference.md)). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
+   Keep each round's Code Context under ~50 000 characters; the same block is duplicated into 8 prompts, so split at ~35–40k when close to the limit. **Scoped set (review-wide)** lists every in-scope path (union across rounds); **Changed Files**, **Revision coverage**, **Diff**, and **File Contents** cover only this round's **review targets** (subagents must not worktree **Read**/**Grep** any scoped-set path per **Shared: Restrictions** — the orchestrator still loads **File Contents** per Step 2 and [reference.md](reference.md)). Repeat Steps 4–6 per round, then run Steps 7–8 once using concatenated specialist outputs from all rounds ([reference.md](reference.md) **Context budget and rounds**). Grouping, merging, and per-round rules: same section.
 
 5. **Launch the 8 analysis subagents in parallel** — issue 8 `Task` calls in one assistant message so they run concurrently:
 
