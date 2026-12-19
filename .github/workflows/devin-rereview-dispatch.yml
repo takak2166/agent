@@ -15,7 +15,7 @@ jobs:
       github.event.label.name == 'devin:re-review' &&
       github.event.sender.login == 'takak2166'
     permissions: {}
-    uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@285e5d4704b181a5bdaa76c6cec8696b8fbcbab7
+    uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@237e7ea44a02020e1e603d7562b10ee15c5b3611
     with:
       bot: devin
     secrets:
