@@ -18,9 +18,8 @@ Use when the user asks to create a draft PR, open a draft pull request, or invok
 ## Non-negotiables
 
 1. If a PR already exists for the current branch, inform the user and **exit** — do not create a duplicate.
-2. Always request Copilot as a code reviewer (`--reviewer @copilot` on create; fall back to `gh pr edit --add-reviewer @copilot` when create did not add Copilot).
-3. Compose the PR body from `.github/PULL_REQUEST_TEMPLATE` — do not invent a different structure.
-4. **Public repositories** (`gh repo view --json visibility` → `PUBLIC`): do not put Linear issue keys, Notion page IDs, or links to Linear, Notion, Scrapbox (including `scrapbox.io`), or other internal-only trackers in the PR **title** or **body**. Branch names may still contain ticket IDs; strip them from outward-facing PR text.
+2. Compose the PR body from `.github/PULL_REQUEST_TEMPLATE` — do not invent a different structure.
+3. **Public repositories** (`gh repo view --json visibility` → `PUBLIC`): do not put Linear issue keys, Notion page IDs, or links to Linear, Notion, Scrapbox (including `scrapbox.io`), or other internal-only trackers in the PR **title** or **body**. Branch names may still contain ticket IDs; strip them from outward-facing PR text.
 
 ## Integrated example (median path)
 
@@ -30,7 +29,7 @@ Use when the user asks to create a draft PR, open a draft pull request, or invok
 2. `gh repo view --json visibility` → not `PUBLIC`; read `.github/PULL_REQUEST_TEMPLATE` (before any push)
 3. `git push -u origin $(git branch --show-current)`
 4. Template has **Review Deadline** → run Step 6 anchor `date` and holiday `curl`, compute next business day at anchor hour with **`HH:00`** (JST); ticket `TAK-123`; Write tool creates `/tmp/feature-TAK-123-add-widget.md` (Reference + Review Deadline filled)
-5. `gh pr create --draft --title "Add widget (TAK-123)" --body-file /tmp/feature-TAK-123-add-widget.md --reviewer @copilot` → report PR URL and Review Deadline value (note if holiday fetch failed)
+5. `gh pr create --draft --title "Add widget (TAK-123)" --body-file /tmp/feature-TAK-123-add-widget.md` → report PR URL and Review Deadline value (note if holiday fetch failed)
 
 **User:** same repo, PR `#7` already open for current branch.
 
@@ -52,7 +51,7 @@ Mark each item before Step 7:
 - [ ] Step 3 — template read (and README / recent PR sample if needed)
 - [ ] Step 4 — branch pushed
 - [ ] Steps 5–6 — body file written at /tmp/<branch-slug>.md (public: no ticket IDs or internal tracker links; when the template has a `Review Deadline` / `レビュー期限` heading, fill per Step 6)
-- [ ] Step 7–8 — draft created; @copilot on PR
+- [ ] Step 7 — draft created
 ```
 
 ## Steps
@@ -84,18 +83,14 @@ Mark each item before Step 7:
      - **Format:** follow the template's example (e.g. `(例) 2024年12月10日 17:00` → `2026年10月13日 14:00`); with no example, `YYYY-MM-DD HH:00 (JST)`
      - **Example:** anchor Fri 2026-10-09 14:53 → deadline clock **14:00** (not 14:53); candidates from Sat 2026-10-10; Sat/Sun skipped, Mon 2026-10-12 is スポーツの日 → `2026年10月13日 14:00`
    - Leave other optional sections (e.g., Debug List, screenshots) with placeholder text or "N/A" for the user to fill in later
-7. Create the draft PR and request a Copilot code review using:
+7. Create the draft PR using:
    ```bash
-   gh pr create --draft --title "<concise title>" --body-file /tmp/<branch-slug>.md --reviewer @copilot
-   ```
-8. If `gh pr create` created the PR but its output shows `@copilot` was not added (a warning or error naming the reviewer, e.g., older GitHub CLI), add it with the command below. It targets the current branch's PR, so pass no PR argument. Never re-run `gh pr create`:
-   ```bash
-   gh pr edit --add-reviewer @copilot
+   gh pr create --draft --title "<concise title>" --body-file /tmp/<branch-slug>.md
    ```
 
 ## Expected output
 
-**Created:** draft PR URL, title, and that `@copilot` was requested as reviewer; when a Review Deadline was filled, its value (and a note if the holiday fetch failed).
+**Created:** draft PR URL and title; when a Review Deadline was filled, its value (and a note if the holiday fetch failed).
 
 **Stopped early:** existing PR (`number`, `url`, `isDraft`), missing/unreadable template, or push/create failure — state what blocked progress and do not create a duplicate PR.
 
@@ -104,9 +99,8 @@ Mark each item before Step 7:
 - Each section in the PR body should contain brief, clear summaries rather than lengthy explanations; when the changes are unknown, use the PR title as the Summary line (on public repos, that title must not contain ticket IDs)
 - On public repos, do not add Linear / Notion / Scrapbox links anywhere in the body (Summary, Reference, checklist notes, etc.), even if the template or recent private PRs show them
 - The workspace name (Linear) or organization name (Notion) for constructing the ticket URL should be inferred from the repository context or existing PR templates
-- Copilot as reviewer requires GitHub CLI v2.88.0 or later and a plan that includes Copilot code review
 
 ## Restrictions
-- Do not execute shell commands other than `gh pr list`, `gh repo view`, `git push`, `git branch --show-current`, `gh pr create`, and `gh pr edit` — plus, when Step 6 fills **Review Deadline** (template heading `Review Deadline` or `レビュー期限`, case-insensitive), the `date` and `curl` invocations in that Step 6 bullet only (verbatim; the `$(git branch --show-current)` inside allowed commands is covered by this list; no `ls`, `cat`, or `git diff`)
+- Do not execute shell commands other than `gh pr list`, `gh repo view`, `git push`, `git branch --show-current`, and `gh pr create` — plus, when Step 6 fills **Review Deadline** (template heading `Review Deadline` or `レビュー期限`, case-insensitive), the `date` and `curl` invocations in that Step 6 bullet only (verbatim; the `$(git branch --show-current)` inside allowed commands is covered by this list; no `ls`, `cat`, or `git diff`)
 - Use the Read tool for `.github/PULL_REQUEST_TEMPLATE` and README when inferring ticket links or template structure; use `gh pr list --limit 5 --json title,body` (allowed) to sample recent PR bodies — not `git diff`, `gh pr view`, or other disallowed commands
 - Linear MCP (`get_issue`) may be used on **non-public** repos when available to confirm the Linear workspace; never paste MCP output (IDs or URLs) into a public PR

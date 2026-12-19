@@ -7,6 +7,8 @@ on:
       - '.github/workflows/review-bot-rereview-lint.yml'
       - '.github/workflows/devin-rereview-dispatch.yml'
       - '.github/workflows/opencode-rereview-dispatch.yml'
+      - '.github/scripts/review-bot-rereview-hmac.py'
+      - '.github/scripts/review-bot-rereview-sanitize.sh'
   push:
     branches: [main]
     paths:
@@ -14,17 +16,31 @@ on:
       - '.github/workflows/review-bot-rereview-lint.yml'
       - '.github/workflows/devin-rereview-dispatch.yml'
       - '.github/workflows/opencode-rereview-dispatch.yml'
+      - '.github/scripts/review-bot-rereview-hmac.py'
+      - '.github/scripts/review-bot-rereview-sanitize.sh'
 
 permissions: {}
+
+env:
+  ACTIONLINT_VERSION: 1.7.12
 
 jobs:
   actionlint:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install actionlint
+      - name: Install actionlint (pinned release)
         run: |
-          curl -fsSL https://raw.githubusercontent.com/rhysd/actionlint/main/scripts/download-actionlint.bash | bash
+          set -euo pipefail
+          VERSION="${ACTIONLINT_VERSION}"
+          ARCH=linux_amd64
+          BASE="https://github.com/rhysd/actionlint/releases/download/v${VERSION}"
+          curl -fsSL -o checksums.txt "${BASE}/actionlint_${VERSION}_checksums.txt"
+          curl -fsSL -o actionlint.tar.gz "${BASE}/actionlint_${VERSION}_${ARCH}.tar.gz"
+          EXPECTED="$(grep "actionlint_${VERSION}_${ARCH}.tar.gz" checksums.txt | awk '{print $1}')"
+          echo "${EXPECTED}  actionlint.tar.gz" | sha256sum -c -
+          tar xzf actionlint.tar.gz
+          ./actionlint -version
       - name: actionlint
         run: |
           ./actionlint -color \
@@ -32,22 +48,77 @@ jobs:
             .github/workflows/review-bot-rereview-lint.yml \
             .github/workflows/devin-rereview-dispatch.yml \
             .github/workflows/opencode-rereview-dispatch.yml
-      - name: Verify HMAC test vector
+      - name: Verify HMAC heredoc matches canonical script (no extracted-code execution)
         run: |
           set -euo pipefail
+          CANON=.github/scripts/review-bot-rereview-hmac.py
+          python3 <<'PY'
+          import pathlib
+          import re
+          import sys
+
+          workflow = pathlib.Path(".github/workflows/review-bot-rereview.yml").read_text()
+          m = re.search(r"<<'PY'\n(.*?\n)          PY", workflow, re.S)
+          if not m:
+              print("HMAC heredoc not found", file=sys.stderr)
+              raise SystemExit(1)
+          raw = m.group(1).rstrip("\n") + "\n"
+          extracted = "".join(
+              (line[10:] + "\n") if line.startswith("          ") else (line + "\n")
+              for line in raw.splitlines()
+          )
+          canon = pathlib.Path(".github/scripts/review-bot-rereview-hmac.py").read_text()
+          body_start = canon.find("import hashlib")
+          if body_start < 0:
+              raise SystemExit("canonical script missing import hashlib")
+          canon_body = canon[body_start:]
+          if extracted != canon_body:
+              print("workflow heredoc must match canonical script body", file=sys.stderr)
+              raise SystemExit(1)
+          compile(extracted, "<hmac-heredoc>", "exec")
+          PY
           BODY='{"repo":"takak2166/agent","pr":1,"label":"devin:re-review","delivery_id":"123-1"}'
           printf '%s' "${BODY}" > /tmp/payload-test.json
           OPENSSL="$(printf '%s' "${BODY}" | openssl dgst -sha256 -hmac dummy | awk '{print $NF}')"
-          PYTHON="$(
-            WEBHOOK_SECRET=dummy python3 - /tmp/payload-test.json <<'PY'
-          import hashlib
-          import hmac
-          import os
+          PYTHON="$(WEBHOOK_SECRET=dummy python3 -I "${CANON}" /tmp/payload-test.json)"
+          test "${OPENSSL}" = "${PYTHON}"
+      - name: Verify dispatch sanitize matches canonical script
+        run: |
+          set -euo pipefail
+          CANON=.github/scripts/review-bot-rereview-sanitize.sh
+          WF=.github/workflows/review-bot-rereview.yml
+          for needle in \
+            "curl_exit_class_dns_resolution" \
+            "curl_exit_class_connection" \
+            "curl_exit_class_timeout" \
+            "curl_exit_class_ssl_connect" \
+            "curl_exit_class_ssl_peer_cert" \
+            "curl_exit_class_ssl_cert" \
+            "curl_exit_class_proxy" \
+            "curl_exit_class_other"; do
+            grep -Fq "${needle}" "${CANON}"
+            grep -Fq "${needle}" "${WF}"
+          done
+          grep -Fq '2>/dev/null' "${WF}"
+          grep -Fq 'trap cleanup_dispatch_temp EXIT' "${WF}"
+          python3 <<'PY'
+          import pathlib
+          import re
           import sys
 
-          with open(sys.argv[1], 'rb') as fh:
-              body = fh.read()
-          print(hmac.new(os.environ['WEBHOOK_SECRET'].encode(), body, hashlib.sha256).hexdigest())
+          wf = pathlib.Path(".github/workflows/review-bot-rereview.yml").read_text()
+          if "CURL_STDERR" in wf:
+              print("workflow must not capture curl stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if "sanitize_curl_stderr" in wf or "curl diagnostic (stderr only" in wf:
+              print("workflow must not print raw curl stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if not re.search(r'2>/dev/null', wf):
+              print("curl must discard stderr", file=sys.stderr)
+              raise SystemExit(1)
+          if re.search(r'(echo|printf).*\$\{WEBHOOK_(URL|SECRET)\}', wf):
+              print("workflow must not print webhook URL or secret", file=sys.stderr)
+              raise SystemExit(1)
           PY
-          )"
-          test "${OPENSSL}" = "${PYTHON}"
+      - name: Verify dispatch log sanitization helpers
+        run: bash .github/scripts/review-bot-rereview-sanitize.sh
