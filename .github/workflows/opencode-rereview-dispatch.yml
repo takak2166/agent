@@ -1,0 +1,23 @@
+name: opencode-rereview-dispatch
+
+on:
+  pull_request_target:
+    types: [labeled]
+
+permissions: {}
+
+# Serialization: the called reusable workflow runs dispatches one at a time.
+
+jobs:
+  dispatch:
+    # Skipped without failing the workflow when label or sender does not match (callee enforces the same gates).
+    if: >-
+      github.event.label.name == 'opencode:re-review' &&
+      github.event.sender.login == 'takak2166'
+    permissions: {}
+    uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@237e7ea44a02020e1e603d7562b10ee15c5b3611
+    with:
+      bot: opencode
+    secrets:
+      webhook_url: ${{ secrets.OPENCODE_REREVIEW_WEBHOOK_URL }}
+      webhook_secret: ${{ secrets.OPENCODE_REREVIEW_WEBHOOK_SECRET }}

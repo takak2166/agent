@@ -26,11 +26,19 @@ Dispatch runs only when:
 
 ## Verification (this repository)
 
-On pull requests that touch the workflow files, CI runs `actionlint`, verifies curl failure-class tokens in the workflow match `.github/scripts/review-bot-rereview-sanitize.sh`, asserts the workflow does not print curl stderr or webhook secrets, runs that script’s self-tests, and checks the inline HMAC heredoc against `.github/scripts/review-bot-rereview-hmac.py` with a fixed test vector (`openssl dgst` vs `python3 -I` on the same JSON bytes). Locally:
+On pull requests that touch the workflow files, CI runs `actionlint` (reusable workflow, lint workflow, and both caller dispatch workflows), verifies curl failure-class tokens in the workflow match `.github/scripts/review-bot-rereview-sanitize.sh`, asserts the workflow does not print curl stderr or webhook secrets, runs that script’s self-tests, and checks the inline HMAC heredoc against `.github/scripts/review-bot-rereview-hmac.py` with a fixed test vector (`openssl dgst` vs `python3 -I` on the same JSON bytes). Locally:
 
 ```bash
-actionlint .github/workflows/review-bot-rereview.yml
+actionlint \
+  .github/workflows/review-bot-rereview.yml \
+  .github/workflows/review-bot-rereview-lint.yml \
+  .github/workflows/devin-rereview-dispatch.yml \
+  .github/workflows/opencode-rereview-dispatch.yml
 ```
+
+## Caller concurrency
+
+Do **not** set workflow-level `concurrency` on caller dispatch workflows keyed only by PR: unrelated `labeled` events would queue behind each other and can delay a pending re-review. Serialize dispatch on the **reusable workflow** instead (it already uses `repo×PR×bot` with `cancel-in-progress: false`).
 
 ## Devin (caller workflow)
 
@@ -47,6 +55,10 @@ permissions: {}
 
 jobs:
   dispatch:
+    if: >-
+      github.event.label.name == 'devin:re-review' &&
+      github.event.sender.login == 'takak2166'
+    permissions: {}
     uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@WORKFLOW_REF_SHA
     with:
       bot: devin
@@ -77,6 +89,10 @@ permissions: {}
 
 jobs:
   dispatch:
+    if: >-
+      github.event.label.name == 'opencode:re-review' &&
+      github.event.sender.login == 'takak2166'
+    permissions: {}
     uses: takak2166/agent/.github/workflows/review-bot-rereview.yml@WORKFLOW_REF_SHA
     with:
       bot: opencode
