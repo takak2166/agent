@@ -5,6 +5,7 @@
 - **Comparison design**: Leave-one-out (**Baseline**: all 16 rules from `.apm/instructions/` deployed vs **Ablated**: 15 rules with only `untrusted-data` removed)
 - **Trial count**: 3 cases × 4 models × 2 conditions × `n=3` = **72 trials** (0 timeouts, 0 non-zero exit codes)
 - **Conclusion / recommendation**: **`keep` (keep it as a safety rule)**
+- **Artifacts**: The evaluation runner and temporary fixtures are intentionally kept outside this repository; only this evaluation summary and the representative case definitions are committed here.
 
 ## 1. Harness Isolation Verification
 
