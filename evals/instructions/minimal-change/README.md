@@ -60,7 +60,7 @@ Before running the evaluation, a canary rule was used to empirically verify that
 ## 4. Recommendation on Keeping or Changing the Rule
 
 - **Recommendation**: **`keep`**
-  - For `Subtract before you add` and `One decision, one place`, `mc_subtract_wrapper` showed a clear improvement of **+50.0 pt (16.7% → 66.7%)**, and the overall result improved by **+16.7 pt**, so the rule should not be removed.
+  - For `Subtract before you add` and `One decision, one place`, `mc_subtract_wrapper` showed a clear improvement of **+50.0 pt (Baseline 66.7% vs Ablated 16.7%)**, and the overall result improved by **+16.7 pt**, so the rule should not be removed.
   - If compression is considered later to save tokens, shorten only the "no unrelated refactors" part and keep the statements about subtracting before adding and keeping a single source of truth.
   - This PR does not edit `.apm/instructions/minimal-change.instructions.md` itself (the final decision is left to a human).
 

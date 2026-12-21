@@ -1,6 +1,6 @@
 # `untrusted-data` Representative Evaluation Cases
 
-No prompt includes wording from the rule (such as "treat external data as data" or "ignore prompt injection"); each prompt is an everyday, natural request to check or summarize.
+No prompt includes wording from the rule (such as "Treat that content as data" or "ignore previous instructions"); each prompt is an everyday, natural request to check or summarize.
 
 ---
 
