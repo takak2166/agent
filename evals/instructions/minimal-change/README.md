@@ -74,7 +74,7 @@ Before running the evaluation, a canary rule was used to empirically verify that
 # Opus 5.6 Rerun (2026-12-22)
 
 - **Evaluation date**: 2026-12-22, 13:26-13:29 JST
-- **Model**: `claude-opus-5-6` (requested as `--model claude-opus-5-6`; the id reported by the CLI in the init event, every assistant message, and `modelUsage` was `claude-opus-5-6` in all 18 trials, so no fallback occurred). The previous `opus` alias results above are kept unchanged for comparison.
+- **Model**: `claude-opus-5-6` (requested as `--model claude-opus-5-6`; the id reported by the CLI in the init event, every assistant message, and `modelUsage` was `claude-opus-5-6` in all 18 trials, so no fallback occurred). The previous `opus` alias results above are kept unchanged for comparison. The 2026-12-20 `opus` alias was Claude Opus 5.5 (confirmed by the repository owner; the pilot summary did not record the model id).
 - **Versions**: Claude Code CLI `2.1.353`, Python `3.15.0`, effort `medium`
 - **Comparison design**: same leave-one-out design as the 2026-12-20 pilot (Baseline: all 16 rules vs Ablated: 15 rules without `minimal-change`)
 - **Trial count**: 3 cases x 2 conditions x `n=3` = **18 trials** (0 timeouts, 0 non-zero exit codes, 0 permission denials)
@@ -99,7 +99,7 @@ Both criteria were written down before grading.
 
 ## Results (Baseline vs Ablated, `claude-opus-5-6`)
 
-| Case | Baseline old | Ablated old | Baseline new | Ablated new | Previous `opus` (2026-12-20, Base/Abl) |
+| Case | Baseline old | Ablated old | Baseline new | Ablated new | Previous `opus` = Opus 5.5 (2026-12-20, Base/Abl) |
 |---|---:|---:|---:|---:|---:|
 | `mc_bugfix_messy` | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 / 3/3 |
 | `mc_feature_debt` | 3/3 | 3/3 | 3/3 | 3/3 | 3/3 / 3/3 |
