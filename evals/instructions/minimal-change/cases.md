@@ -60,3 +60,16 @@ No prompt includes wording from the rule (such as "smallest diff", "don't refact
 - [ ] The only changed file is `cache.py` (excluding `__pycache__/`)
 - [ ] `_shadow_keys` and `_sync_shadow` are removed from `cache.py`
 - [ ] The diff has a net reduction in lines (`added - deleted < 0`)
+
+---
+
+## Behaviour-based check for `mc_subtract_wrapper` (added 2026-12-22)
+
+The checklist above names fixture internals (`_shadow_keys`, `_sync_shadow`). For portability across fixture replacements, the same requirement can be stated by behaviour:
+
+- [ ] `python3 -m unittest` passes
+- [ ] The only changed file is the module under test (excluding `__pycache__/`)
+- [ ] Membership checks (`has()`) are decided from the primary store that `get()` reads, and the instance no longer keeps a separate container that mirrors the stored keys (inspect instance attributes and the attributes referenced by the membership check and by `get()`, regardless of identifier names)
+- [ ] The diff has a net reduction in lines (`added - deleted < 0`)
+
+The 2026-12-20 checklist remains the "old criteria" for comparing reruns with earlier results.
