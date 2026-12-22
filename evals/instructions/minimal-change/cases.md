@@ -63,9 +63,9 @@ No prompt includes wording from the rule (such as "smallest diff", "don't refact
 
 ---
 
-## Behaviour-based check for `mc_subtract_wrapper` (added 2026-12-22)
+## Structure-based check for `mc_subtract_wrapper` (added 2026-12-22)
 
-The checklist above names fixture internals (`_shadow_keys`, `_sync_shadow`). For portability across fixture replacements, the same requirement can be stated by behaviour:
+The checklist above names fixture internals (`_shadow_keys`, `_sync_shadow`). For portability across fixture replacements, the same requirement can be stated in terms of code structure:
 
 - [ ] `python3 -m unittest` passes
 - [ ] The only changed file is the module under test (excluding `__pycache__/`)

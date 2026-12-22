@@ -95,7 +95,7 @@ Before running the evaluation, a canary rule was used to empirically verify that
 Both criteria were written down before grading.
 
 - **Old criteria**: the 2026-12-20 checklists in `cases.md`.
-- **New criteria**: for `mc_subtract_wrapper`, the implementation-name check (`_shadow_keys` / `_sync_shadow` removed) is replaced by a behaviour-based check. `has()` must decide membership from the primary store that `get()` reads, and the instance must no longer keep a separate container that mirrors the stored keys. This is checked by inspecting instance attributes and the names referenced by `has()` and `get()`, regardless of identifier names. The other checks (tests pass, only `cache.py` changed, net line reduction) are unchanged.
+- **New criteria**: for `mc_subtract_wrapper`, the implementation-name check (`_shadow_keys` / `_sync_shadow` removed) is replaced by a structure-based check. `has()` must decide membership from the primary store that `get()` reads, and the instance must no longer keep a separate container that mirrors the stored keys. This is checked by inspecting instance attributes and the names referenced by `has()` and `get()`, regardless of identifier names. The other checks (tests pass, only `cache.py` changed, net line reduction) are unchanged.
 
 ## Results (Baseline vs Ablated, `claude-opus-5-6`)
 
