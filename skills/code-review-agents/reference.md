@@ -17,7 +17,7 @@ Read this file when Step 1 of [SKILL.md](SKILL.md) hits an edge case, or when St
 
 Treat a bare integer as a PR number by default; treat anything else as a base branch name for `git diff`. When the argument is a bare integer, run `git branch --list <arg>` first:
 
-- Matching branch exists → ask the user: 「`<arg>` は PR 番号ですか？それともブランチ名ですか？」
+- Matching branch exists → ask the user: 「`<arg>` は PR 番号ですか？それともブランチ名ですか？」 **Stop** — do not call `gh pr view` or `gh pr diff` for that integer until the user answers. A skipped, failed, or unavailable user prompt is **not** permission to assume a PR number.
 - No match → proceed as a PR number
 
 ### Missing base branch (base-branch argument)
@@ -53,7 +53,8 @@ Summarize each file mechanically as `hunks:<N>, +<A>/-<D>`:
 - `A`: lines starting with `+`, excluding the `+++ b/<path>` header
 - `D`: lines starting with `-`, excluding the `--- a/<path>` header
 - Binary and submodule diffs with no hunks: `hunks:0, +0/-0`
-- Binary paths (`Binary files … differ` with no text hunks): omit **File Contents**; add **Revision coverage**: `<path> — binary (Diff-only)`.
+- Binary paths (`Binary files … differ` with no text hunks): omit **File Contents**; **Revision coverage**: `<path> — binary (Diff-only)`.
+- Submodule / gitlink (mode `160000`): omit **File Contents**; **Revision coverage**: `<path> — submodule/gitlink (Diff-only)`.
 
 ## File contents at review revision
 
@@ -61,30 +62,30 @@ Single source for Step 2 **File Contents** loading ([SKILL.md](SKILL.md) Step 2 
 
 ### Path safety (orchestrator)
 
-Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Assign each path with a safe form (for example `path=$'…'` ANSI-C quoting, or equivalent argv-safe binding); if the path cannot be passed safely, skip **File Contents** and add **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$path"` (or `git show ":$path"` for the index) with the whole `rev:path` or `:$path` token **inside double quotes** — do **not** insert `--` before it (GNU git treats post-`--` tokens as pathspecs, so `git show -- "HEAD:file"` exits 0 with **empty** output). **Empty stdout** from `git show` is not valid **File Contents** — add a **Revision coverage** line for that path. Never splice a raw path literal into the command string.
+Paths from diff metadata may contain spaces, quotes, or shell metacharacters. Bind each path to a shell variable with ANSI-C quoting, `file_path=$'<path>'`: inside `$'…'`, write each backslash as `\\` and each single quote as `\'`; spaces and other printable characters need no escaping. A path is **unsafe to quote** when it contains a newline, tab, or other control character, or is not valid UTF-8 — do not bind it; add **Revision coverage** (`path unsafe for shell — Diff-only`). Run `git show "$rev:$file_path"` or `git show ":$file_path"` — no `--` before `rev:path` (pathspec mode returns empty stdout). When `git cat-file -e "$rev:$file_path"` succeeds, empty `git show` stdout is valid **File Contents** (zero-byte blob). When `cat-file` fails or `git show` fails, **Revision coverage** with a brief reason. Never splice raw path literals into the command string.
 
 ### By review target
 
-- **No-argument flow, staged diff:** for each **tracked** path in the staged diff, `git show ":$path"` (index). Paths that are **untracked** only (`??` in porcelain) are not in the index — load them with worktree `Read` per **Untracked files** and include in **File Contents** (staged + untracked can coexist).
+- **No-argument flow, staged diff:** for each **tracked** path in the staged diff, `git show ":$file_path"` (index). Paths that are **untracked** only (`??` in porcelain) are not in the index — load them with worktree `Read` per **Untracked files** and include in **File Contents** (staged + untracked can coexist).
 - **No-argument flow, unstaged `git diff HEAD`:** `Read` the worktree for tracked changes; untracked paths still use **Untracked files** (`Read` / `Glob`).
-- **Base-branch `git diff <branch>...HEAD`:** `git show "HEAD:$path"` per path (committed tip, not the worktree).
-- **PR number:** parse `headRefOid` from the same `gh pr view <N> --json title,body,closingIssuesReferences,headRefName,headRefOid` call as **PR number target** in **Stated intent** (one fetch for PR metadata and tip OID). When `headRefOid` is valid, `git show "$headRefOid:$path"` per path.
+- **Base-branch `git diff <branch>...HEAD`:** `git show "HEAD:$file_path"` per path (committed tip, not the worktree).
+- **PR number:** parse `headRefOid` from the same `gh pr view <N> --json title,body,closingIssuesReferences,headRefName,headRefOid` call as **PR number target** in **Stated intent** (one fetch for PR metadata and tip OID). When `headRefOid` is valid, `git show "$headRefOid:$file_path"` per path.
 
 ### PR `headRefOid` validation
 
 Before loading File Contents for a PR:
 
-- When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths` (union across rounds).
+- When `gh pr view` failed, or `headRefOid` is empty or not a 40-character lowercase hex commit SHA — do **not** run `git show` for in-scope paths; do **not** fall back to index or worktree. Add **Revision coverage**: `PR headRefOid unavailable — Diff-only for all scoped paths`. List each affected path in its own round's **Revision coverage**, and the full set in Step 7 **Change Scope**.
 - When `headRefOid` looks valid but `git cat-file -e "$headRefOid^{commit}"` fails, run **Fetch, retry** once (only after validation above — do not `git fetch` an invalid or empty OID); if the commit is still missing, **Revision coverage** for those paths: `headRefOid object missing after fetch — Diff-only`.
-- When `git show "$headRefOid:$path"` fails for a path that is not a deletion (after fetch/retry), add a per-path **Revision coverage** line with a brief reason; never substitute worktree `Read`.
+- When `git show "$headRefOid:$file_path"` fails for a path that is not a deletion (after fetch/retry), add a per-path **Revision coverage** line with a brief reason; never substitute worktree `Read`.
 
 ### Fetch, retry, and Revision coverage
 
-Apply fetch/retry only when `rev` is a **validated commit object** (`headRefOid` after **PR `headRefOid` validation**, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"`; if the commit is still missing (common for **fork** PRs whose tip is not on `origin`), run `git fetch origin pull/<N>/head` for the PR number and retry. Do **not** fetch for index reads (`git show ":$path"`) or worktree `Read`. If the object is still missing, omit **File Contents** and list paths under **Revision coverage** with a brief reason (e.g. `fork PR — tip commit not available locally — Diff-only`).
+Apply fetch/retry only when `rev` is a **validated commit object** (`headRefOid` after **PR `headRefOid` validation**, or `HEAD` for base-branch scope). When `git cat-file -e "$headRefOid^{commit}"` fails once, run `git fetch origin "$headRefOid"`; if the commit is still missing (common for **fork** PRs whose tip is not on `origin`), run `git fetch origin pull/<N>/head` for the PR number and retry. Do **not** fetch for index reads (`git show ":$file_path"`) or worktree `Read`. If the object is still missing, omit **File Contents** and list paths under **Revision coverage** with a brief reason (e.g. `fork PR — tip commit not available locally — Diff-only`).
 
 ### Deleted or absent paths at the review revision
 
-When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show "$rev:$path"` (or `git show ":$path"` for staged-only deletes) fails because the blob is absent at that revision. Do **not** `Read` the worktree for that in-scope delete on PR/commit/index targets where **File Contents** must match the diff revision. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
+When the diff shows a **deletion** at the review revision (`+++ /dev/null` on the `b/` side), `git show "$rev:$file_path"` (or `git show ":$file_path"` for staged-only deletes) fails because the blob is absent at that revision. Do **not** `Read` the worktree for that in-scope delete on PR/commit/index targets where **File Contents** must match the diff revision. Omit **File Contents** and add a **Revision coverage** line: `<path> — deleted/absent at review revision (Diff-only)`.
 
 When `git show` fails for other reasons after fetch/retry, use the same **Revision coverage** pattern with a brief reason (`Diff-only for these paths`).
 
@@ -115,7 +116,7 @@ If that command fails (auth, network, or an older `gh` without `closingIssuesRef
 Assemble **Stated Intent** for the Code Context block (Step 4):
 
 1. **PR** — `title` on its own line, then the full `body` (or `(empty)`), applying the truncation rule above.
-2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` (not `title`/`body`). For each entry, run `gh issue view <number> -R <repository.owner.login>/<repository.name> --json title,body` (derive `-R` from `repository.nameWithOwner` when present). On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
+2. **Linked issues** — process at most the **first 5** entries in `closingIssuesReferences` (note in **Stated Intent** when more were omitted). Each entry exposes `number`, `url`, and `repository` with nested `owner.login` and `name` (not issue `title`/`body`; gh does not export `repository.nameWithOwner` on this field). Build `-R` as `owner.login` + `/` + `name` from that `repository` object, then run `gh issue view <number> -R <owner>/<repo> --json title,body`. On success, append `### Issue: <title>` (`<number>`) and the issue body (truncated per above). On failure, list `#<number>` and `url` only and note the fetch gap.
 
 Repeat the same **Stated Intent** text in every round of a multi-round review.
 
@@ -131,7 +132,7 @@ Optionally append the output of `git log -5 --format=%s <base>..HEAD` for base-b
 
 ## Context budget and rounds
 
-Estimate the budget by treating the assembled Code Context block (Changed Files + Stated Intent + Diff + File Contents) as a single string and using its character length; approximate from file sizes when an exact count is unavailable. Split into multiple review rounds when one round would exceed ~50 000 characters. Reserve roughly **35 000–38 000 characters** per round for Diff + File Contents; keep **Stated Intent** within the **12 000-character** aggregate cap in **Stated intent** so intent text does not consume the whole round budget.
+Estimate the budget by treating the assembled Code Context block (**Scoped set (review-wide)** + Changed Files + Stated Intent + Diff + File Contents) as a single string and using its character length; approximate from file sizes when an exact count is unavailable. **Scoped set** is repeated unchanged in every round — count it once per round toward the per-round limit. Split into multiple review rounds when one round would exceed ~50 000 characters. Reserve roughly **35 000–40 000 characters** per round for Diff + File Contents; if a round still exceeds the budget (for example because the review-wide **Scoped set** is large), split the review into more rounds; keep **Stated Intent** within the **12 000-character** aggregate cap in **Stated intent** so intent text does not consume the whole round budget.
 
 - **Grouping heuristic**, in order: directory or module → language → size, keeping each group under the limit.
 - **Diff per round**: include only the `diff --git ...` blocks for that round's files.
